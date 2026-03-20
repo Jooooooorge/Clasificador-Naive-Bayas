@@ -32,10 +32,16 @@ p {
   flex-direction: column;
   width: fit-content;
   height: fit-content;
-  text-align: center;
+  text-align: left;
+  gap: 0.2rem;
   padding: 20px;
   background-color: white;
   border-radius: 8px;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-  flex-wrap: wrap;
+}
+h1 {
+  text-align: center;
+}
+.input-field {
+  display: none;
 }
