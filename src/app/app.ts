@@ -37,7 +37,7 @@ export class App {
       return;
     }
     Papa.parse(this.file, {
-      header: false,
+      header: false, // Asumimos que el csv no tiene header
       skipEmptyLines: true,
       complete: (results) => {
         let data = results.data as string[][];
@@ -57,9 +57,14 @@ export class App {
           }
         }
 
-        // Asignamos el resultado a la variable global
-        this.rawData = data;
-        this.validateFile(this.rawData);
+        // Validamos y Asignamos el resultado a la variable global
+        if (this.validateFile(data)) {
+          console.log('Archivo valido');
+          this.rawData = data;
+        } else {
+          console.error('Archivo no valido, no es .csv o tiene datos faltantes.');
+          return;
+        }
         console.log('Archivo parseado', this.rawData);
       },
       error: (error) => {
@@ -68,15 +73,30 @@ export class App {
     });
   }
 
-  validateFile(file: any) {
-    this.validateFormat(file);
-    this.validateVacios(file);
+  validateFile(file: any): boolean {
+    console.log('Validando archivo...');
+    if (this.validateVacios(file) && this.validateFormat(file)) {
+      return true;
+    }
+    return false;
   }
-  mapearFile(file: any) {
-    // Aquí se mapearía el archivo a una estructura de datos adecuada para su procesamiento posterior.
+  validateFormat(file: any): boolean {
+    return true;
   }
-  validateFormat(file: any) {}
-  validateVacios(file: any) {}
-
+  validateVacios(file: any): boolean {
+    for (let i = 0; i < file.length; i++) {
+      for (let j = 0; j < file[i].length; j++) {
+        if (
+          file[i][j] === null ||
+          file[i][j] === undefined ||
+          file[i][j].toString().trim() === ''
+        ) {
+          console.log('Se encontro un dato vacio');
+          return false;
+        }
+      }
+    }
+    return true;
+  }
   discretizeData(intervalos: number) {}
 }
