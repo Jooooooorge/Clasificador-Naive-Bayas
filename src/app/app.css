@@ -42,3 +42,10 @@ p {
 h1 {
   text-align: center;
 }
+.success-message {
+  color: #155724;
+}
+
+.error-message {
+  color: #721c24;
+}

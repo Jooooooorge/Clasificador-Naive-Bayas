@@ -1,8 +1,7 @@
-import { Binary } from '@angular/compiler';
-import { Component, signal } from '@angular/core';
+import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
 import Papa from 'papaparse';
-import { endWith } from 'rxjs';
 interface matrizConfusion {
   ID: number;
   ValorReal: string;
@@ -14,7 +13,7 @@ interface matrizConfusion {
 
 @Component({
   selector: 'app-root',
-  imports: [FormsModule],
+  imports: [FormsModule, CommonModule],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -23,13 +22,16 @@ export class App {
   rawData: string[][] = [];
   file: File | null = null;
   claseObjetivo: number = 0; // 0 para la primera columna, 1 para la ultima columna
-
+  file1Status: number = 0; // 0 para no cargado, 1 para cargado correctamente, 2 para error
+  errorMessage: string = '';
   // Función que se ejecuta al seleccionar un archivo para obtener el objeto File y almacenarlo en la variable global
   onFileSelected(event: Event) {
     const target = event.target as HTMLInputElement;
     if (target.files && target.files.length > 0) {
       this.file = target.files[0];
       console.log('Archivo cargado en memoria:', this.file.name);
+      // Subir archivo para procesarlo y validarlo
+      this.loadFile();
     }
   }
 
@@ -64,7 +66,9 @@ export class App {
         if (this.validateFile(data)) {
           console.log('Archivo valido');
           this.rawData = data;
+          this.file1Status = 1; // Archivo cargado correctamente
         } else {
+          this.file1Status = 2; // Error al cargar el archivo
           return;
         }
         console.log('Archivo parseado', this.rawData);
@@ -88,7 +92,7 @@ export class App {
     // Como siempre hay cabecera, los datos se encuentran a partir de la fila 1
 
     if (file[1][0] && file[1][0].trim() !== '' && isNaN(Number(file[1][0]))) {
-      console.log('Clase encontrada:', file[1][0]);
+      // console.log('Clase encontrada:', file[1][0]);
       console.log('Si existe una clase objetivo');
       this.claseObjetivo = 0; // Si la clase objetivo se encuentra en la primera columna, asignamos el valor 0 a la variable global
       return true;
@@ -98,7 +102,7 @@ export class App {
       file[1][file[0].length - 1].trim() !== '' &&
       isNaN(Number(file[1][file[0].length - 1]))
     ) {
-      console.log('Clase encontrada:', file[1][file[0].length - 1]);
+      // console.log('Clase encontrada:', file[1][file[0].length - 1]);
       console.log('Si existe una clase objetivo');
       this.claseObjetivo = 1; // Si la clase objetivo se encuentra en la ultima columna, asignamos el valor 1 a la variable global
       return true;
@@ -110,6 +114,8 @@ export class App {
       '\nValor de la ultima columna:',
       file[1][file[0].length - 1],
     );
+    this.errorMessage = 'No se encontro una clase objetivo';
+
     return false;
   }
   validateFormat(file: any): boolean {
@@ -117,6 +123,7 @@ export class App {
     console.log('nombre', nombre);
     if (nombre.endsWith('.csv') || nombre.endsWith('.data')) {
       console.log('Archivo con formato valido');
+      this.errorMessage = 'Formato invalido';
       return true;
     }
     console.log('Archivo con formato invalido');
@@ -131,6 +138,8 @@ export class App {
           file[i][j].toString().trim() === ''
         ) {
           console.log('Se encontro un dato vacio');
+          this.errorMessage = 'Tiene datos faltantes';
+
           return false;
         }
       }

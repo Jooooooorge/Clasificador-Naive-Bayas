@@ -8,6 +8,12 @@
 
     <h2>Cargar dataset (.csv)</h2>
     <input type="file" (change)="onFileSelected($event)" accept=".csv, .data  " />
+    <div *ngIf="file1Status === 1" class="success-message">
+      <p>Archivo cargado correctamente</p>
+    </div>
+    <div *ngIf="file1Status === 2" class="error-message">
+      <p>{{ errorMessage }}</p>
+    </div>
     <h2>Pruebas</h2>
     <div>
       <input type="radio" name="dataset" />
