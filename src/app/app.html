@@ -1,5 +1,5 @@
 <main class="main">
-  <div class="container">
+  <form class="container" [formGroup]="formulario">
     <h1>Naive-Bayes</h1>
     <p>
       Implementación básica del algoritmo Naive Bayes con suavizado de laplace y función de densidad
@@ -7,12 +7,7 @@
     </p>
 
     <h2>Cargar dataset (.csv)</h2>
-    <input
-      class="input-file"
-      type="file"
-      (change)="onFileSelected($event)"
-      accept=".csv, .data  "
-    />
+    <input class="input-file" type="file" (change)="onFileSelected($event)" accept=".csv, .data" />
     <h2>Pruebas</h2>
     <div>
       <input type="radio" name="dataset" />
@@ -24,7 +19,7 @@
     </div>
     <div>
       <label> Porcentaje de entrenamiento</label>
-      <input type="number" />
+      <input type="number" min="1" max="100" />
     </div>
     <div>
       <input type="radio" name="tipo_prueba" />
@@ -37,8 +32,8 @@
     <input type="file" accept=".csv" />
     <div>
       <label>Intervalo de discretización</label>
-      <input type="number" />
+      <input type="number" min="1" max="100" formControlName="intervaloDiscretizacion" />
     </div>
     <button (click)="loadFile()">Procesar todo</button>
-  </div>
+  </form>
 </main>
