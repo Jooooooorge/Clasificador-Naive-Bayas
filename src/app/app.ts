@@ -19,29 +19,35 @@ interface matrizConfusion {
 })
 export class App {
   Intervalos: number = 0;
-  rawData: string[][] = [];
-  file: File | null = null;
   claseObjetivo: number = 0; // 0 para la primera columna, 1 para la ultima columna
+
+  rawData1: string[][] = [];
+  rawData2: string[][] = [];
+
   file1Status: number = 0; // 0 para no cargado, 1 para cargado correctamente, 2 para error
-  errorMessage: string = '';
+  file2Status: number = 0; // 0 para no cargado, 1 para cargado correctamente, 2 para error
+
+  errorMessage1: string = '';
+  errorMessage2: string = '';
+
   // Función que se ejecuta al seleccionar un archivo para obtener el objeto File y almacenarlo en la variable global
-  onFileSelected(event: Event) {
+  onFileSelected(event: Event, fileId: 1 | 2) {
     const target = event.target as HTMLInputElement;
     if (target.files && target.files.length > 0) {
-      this.file = target.files[0];
-      console.log('Archivo cargado en memoria:', this.file.name);
-      // Subir archivo para procesarlo y validarlo
-      this.loadFile();
+      const file = target.files[0];
+      console.log(`Archivo ${fileId} cargado en memoria:`, file.name);
+      // Pasamos el archivo directamente en lugar de usar una variable global
+      this.loadFile(file, fileId);
     }
   }
 
   // Función para procesar el archivo CSV, mapearlo, validar su formato y vacíos
-  loadFile() {
-    if (!this.file) {
+  loadFile(file: File, fileId: 1 | 2) {
+    if (!file) {
       console.error('No se ha seleccionado ningún archivo.');
       return;
     }
-    Papa.parse(this.file, {
+    Papa.parse(file, {
       header: false, // Asumimos que el csv no tiene header
       skipEmptyLines: true,
       complete: (results) => {
@@ -63,15 +69,28 @@ export class App {
         }
 
         // Validamos y Asignamos el resultado a la variable global
-        if (this.validateFile(data)) {
-          console.log('Archivo valido');
-          this.rawData = data;
-          this.file1Status = 1; // Archivo cargado correctamente
+        if (this.validateFile(data, file, fileId)) {
+          console.log('Archivo', file.name, 'valido');
+          // Validar primer archivo
+          if (fileId === 1) {
+            this.rawData1 = data;
+            this.file1Status = 1; // Archivo cargado correctamente
+            this.errorMessage1 = ''; // Limpiar mensaje de error
+            console.log('Archivo parseado', this.rawData1);
+          } else if (fileId === 2) {
+            this.rawData2 = data;
+            this.file2Status = 1; // Archivo cargado correctamente
+            this.errorMessage2 = ''; // Limpiar mensaje de error
+            console.log('Archivo parseado', this.rawData2);
+          }
         } else {
-          this.file1Status = 2; // Error al cargar el archivo
+          if (fileId === 1) {
+            this.file1Status = 2; // Archivo con error
+          } else {
+            this.file2Status = 2; // Archivo con error
+          }
           return;
         }
-        console.log('Archivo parseado', this.rawData);
       },
       error: (error) => {
         console.error('Error al leer el archivo.', error);
@@ -79,15 +98,19 @@ export class App {
     });
   }
 
-  validateFile(file: any): boolean {
+  validateFile(file: any, originalFile: File, fileId: 1 | 2): boolean {
     console.log('Validando archivo...');
-    if (this.validateVacios(file) && this.validateFormat(file) && this.validateTargetClass(file)) {
+    if (
+      this.validateVacios(file, fileId) &&
+      this.validateFormat(file, originalFile, fileId) &&
+      this.validateTargetClass(file, fileId)
+    ) {
       return true;
     }
     console.log('Archivo invalido');
     return false;
   }
-  validateTargetClass(file: any): boolean {
+  validateTargetClass(file: any, fileId: 1 | 2): boolean {
     // Validar que exista un clase categorica en la primera o ultima columna de una fila
     // Como siempre hay cabecera, los datos se encuentran a partir de la fila 1
 
@@ -114,22 +137,22 @@ export class App {
       '\nValor de la ultima columna:',
       file[1][file[0].length - 1],
     );
-    this.errorMessage = 'No se encontro una clase objetivo';
+    this.setErrorMessage('No se encontro una clase objetivo', fileId);
 
     return false;
   }
-  validateFormat(file: any): boolean {
-    const nombre = this.file?.name || '';
+  validateFormat(file: any, originalFile: File, fileId: 1 | 2): boolean {
+    const nombre = originalFile.name || '';
     console.log('nombre', nombre);
     if (nombre.endsWith('.csv') || nombre.endsWith('.data')) {
       console.log('Archivo con formato valido');
-      this.errorMessage = 'Formato invalido';
+      this.setErrorMessage('Formato invalido', fileId);
       return true;
     }
     console.log('Archivo con formato invalido');
     return false;
   }
-  validateVacios(file: any): boolean {
+  validateVacios(file: any, fileId: 1 | 2): boolean {
     for (let i = 0; i < file.length; i++) {
       for (let j = 0; j < file[i].length; j++) {
         if (
@@ -138,13 +161,16 @@ export class App {
           file[i][j].toString().trim() === ''
         ) {
           console.log('Se encontro un dato vacio');
-          this.errorMessage = 'Tiene datos faltantes';
-
+          this.setErrorMessage('Tiene datos faltantes', fileId);
           return false;
         }
       }
     }
     return true;
+  }
+  setErrorMessage(msg: string, fileId: 1 | 2) {
+    if (fileId === 1) this.errorMessage1 = msg;
+    else this.errorMessage2 = msg;
   }
   discretizeData(intervalos: number) {}
 }
