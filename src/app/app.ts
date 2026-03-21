@@ -20,13 +20,17 @@ interface matrizConfusion {
 export class App {
   Intervalos: number = 0;
   claseObjetivo: number = 0; // 0 para la primera columna, 1 para la ultima columna
+  archivoExterno: boolean = false; // Variable para controlar si se cargó un archivo externo o no
 
+  // Dataset original sin procesar, se asigna al cargar el archivo
   rawData1: string[][] = [];
   rawData2: string[][] = [];
 
+  // Manejar el estado de carga de los archivos
   file1Status: number = 0; // 0 para no cargado, 1 para cargado correctamente, 2 para error
   file2Status: number = 0; // 0 para no cargado, 1 para cargado correctamente, 2 para error
 
+  // Variables para almacenar mensajes de error específicos para cada archivo
   errorMessage1: string = '';
   errorMessage2: string = '';
 
@@ -35,6 +39,9 @@ export class App {
     intervaloDiscretizacion: ['', [Validators.required]],
   });
 
+  // =============================================================================
+  //  =====================  VALIDACIÓN Y CARGA DE DATASETS ======================
+  // =============================================================================
   // Función que se ejecuta al seleccionar un archivo para obtener el objeto File y almacenarlo en la variable global
   onFileSelected(event: Event, fileId: 1 | 2) {
     const target = event.target as HTMLInputElement;
@@ -64,11 +71,10 @@ export class App {
           const firstRowHasNumber = firstRow.some(
             (val) => val && val.trim() !== '' && !isNaN(Number(val)),
           );
-
           if (firstRowHasNumber) {
             // Si hay numeros en la primera fila, no hay header
-            // Entonces creamos un header generico Categoria N, Categoria N + 1, etc
-            const basicHeader = firstRow.map((_, index) => `Categoria ${index + 1}`);
+            // Entonces creamos un header generico Columna N, Columna N + 1, etc
+            const basicHeader = firstRow.map((_, index) => `Columna ${index + 1}`);
             data.unshift(basicHeader);
           }
         }
@@ -82,12 +88,13 @@ export class App {
             this.file1Status = 1; // Archivo cargado correctamente
             this.errorMessage1 = ''; // Limpiar mensaje de error
             console.log('Archivo parseado', this.rawData1);
-            console.log(this.obtenerMatrizDiscretizada()); // <--- Discretización de la matriz
+            console.log('Matriz discretizada:', this.obtenerMatrizDiscretizada(1)); // <--- Discretización de la matriz
           } else if (fileId === 2) {
             this.rawData2 = data;
             this.file2Status = 1; // Archivo cargado correctamente
             this.errorMessage2 = ''; // Limpiar mensaje de error
-            console.log('Archivo parseado', this.rawData2);
+            console.log('Archivo parseado 2', this.rawData2);
+            console.log('Matriz discretizada 2:', this.obtenerMatrizDiscretizada(2));
           }
         } else {
           if (fileId === 1) {
@@ -179,14 +186,32 @@ export class App {
     if (fileId === 1) this.errorMessage1 = msg;
     else this.errorMessage2 = msg;
   }
+  onDatasetSelected() {
+    this.archivoExterno = !this.archivoExterno;
+    console.log('Checkbox cambiado, valor actual:', this.archivoExterno);
+  }
+  // =============================================================================
+  // ===========================  EVALUACIÓN SIMPLE ==============================
+  // =============================================================================
 
-  obtenerCategorias() {
+  // =============================================================================
+  // =============================  DISCRETIZACIÓN ===============================
+  // =============================================================================
+  obtenerCategorias(fileid: 1 | 2) {
     // Asumo que la clase a predecir se encuentra en la última columna del dataset
-    return new Set(this.rawData1.map((d) => d[d.length - 1]).filter((_, index) => index !== 0));
+    let rawData: string[][];
+    fileid === 1 ? (rawData = this.rawData1) : (rawData = this.rawData2);
+    return new Set(rawData.map((d) => d[d.length - 1]).filter((_, index) => index !== 0));
   }
 
-  obtenerValorDiscretizado(rangoIntervalo: number, min: number, variableContinua: number) {
-    const numeroCategorias = Array.from(this.obtenerCategorias()).length;
+  obtenerValorDiscretizado(
+    rangoIntervalo: number,
+    min: number,
+    variableContinua: number,
+    fileid: 1 | 2,
+  ) {
+    console.log('Entro a discretizar valores con fileid:', fileid);
+    const numeroCategorias = Array.from(this.obtenerCategorias(fileid)).length;
     let limiteInferior = min;
 
     for (let i = 0; i < numeroCategorias; i++) {
@@ -213,23 +238,25 @@ export class App {
     return traspuesta;
   }
 
-  obtenerMatrizDiscretizada() {
+  obtenerMatrizDiscretizada(fileid: 1 | 2) {
     // La verdad no estoy muy seguro de si se tenga que hacer así, pero bueno, será una buena base, aún tengo mis dudas
-    const categorias = Array.from(this.obtenerCategorias());
+    const categorias = Array.from(this.obtenerCategorias(fileid));
     const numeroCategorias = categorias.length;
+    console.log('Entro a generar la matriz discretizada con fileid:', fileid);
 
     let matrizDiscretizada: any[] = [];
     let min = 0;
     let max = 0;
     let rangoIntervalo = 0;
     let columna: any[] = [];
-
-    for (let columnas = 0; columnas < this.rawData1[columnas].length; columnas++) {
+    let rawData: string[][];
+    fileid === 1 ? (rawData = this.rawData1) : (rawData = this.rawData2);
+    for (let columnas = 0; columnas < rawData[columnas].length; columnas++) {
       // Filas de la matriz
       // Hago esto para obtener como arreglo separados las columnas de la matriz, facilita los cálculos
       // También clasifica el tipo si es continua las transforma a número sino me retorna el string
       // El filter nada más lo utilizo para que no me retorne las cabeceras que vienen en la matriz original que están al inicio (0)
-      columna = this.rawData1
+      columna = rawData
         .map((d) => (Number(d[columnas]) ? Number(d[columnas]) : d[columnas]))
         .filter((_, index) => index !== 0);
 
@@ -238,11 +265,16 @@ export class App {
         max = Math.max(...(columna as number[]));
         rangoIntervalo = (max - min) / numeroCategorias;
 
-        console.log(min, ',', max, ',', rangoIntervalo);
-        console.log(columna);
+        // console.log(min, ',', max, ',', rangoIntervalo);
+        // console.log(columna);
 
         let columnaDiscretizada = columna.map((elemento, index) => {
-          return (columna[index] = this.obtenerValorDiscretizado(rangoIntervalo, min, elemento));
+          return (columna[index] = this.obtenerValorDiscretizado(
+            rangoIntervalo,
+            min,
+            elemento,
+            fileid,
+          ));
         });
         matrizDiscretizada.push(columnaDiscretizada);
       } else {

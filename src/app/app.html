@@ -32,19 +32,22 @@
       <label> Validación cruzada</label>
     </div>
     <div>
-      <input type="radio" name="dataset" />
+      <input type="checkbox" name="dataset" (change)="onDatasetSelected()" />
       <label> Archivo de pruebas externo</label>
     </div>
-    <input type="file" accept=".csv, .data" (change)="onFileSelected($event, 2)" />
-    <div *ngIf="file2Status === 1" class="success-message">
-      <p>Archivo cargado correctamente</p>
+    <div *ngIf="archivoExterno === true">
+      <input type="file" accept=".csv, .data" (change)="onFileSelected($event, 2)" />
+      <div *ngIf="file2Status === 1" class="success-message">
+        <p>Archivo cargado correctamente</p>
+      </div>
+      <div *ngIf="file2Status === 2" class="error-message">
+        <p>{{ errorMessage2 }}</p>
+      </div>
     </div>
-    <div *ngIf="file2Status === 2" class="error-message">
-      <p>{{ errorMessage2 }}</p>
-    </div>
+
     <div>
       <label>Intervalo de discretización</label>
-      <input type="number" min="1" max="100" formControlName="intervaloDiscretizacion" />
+      <input type="number" min="1" max="8" formControlName="intervaloDiscretizacion" />
     </div>
     <button>Procesar todo</button>
   </form>
