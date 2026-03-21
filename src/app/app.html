@@ -7,12 +7,7 @@
     </p>
 
     <h2>Cargar dataset (.csv)</h2>
-    <input
-      class="input-file"
-      type="file"
-      (change)="onFileSelected($event)"
-      accept=".csv, .data  "
-    />
+    <input type="file" (change)="onFileSelected($event)" accept=".csv, .data  " />
     <h2>Pruebas</h2>
     <div>
       <input type="radio" name="dataset" />
@@ -34,7 +29,7 @@
       <input type="radio" name="dataset" />
       <label> Archivo de pruebas externo</label>
     </div>
-    <input type="file" accept=".csv" />
+    <input type="file" accept=".csv, .data" (change)="onFileSelected($event)" />
     <div>
       <label>Intervalo de discretización</label>
       <input type="number" />
