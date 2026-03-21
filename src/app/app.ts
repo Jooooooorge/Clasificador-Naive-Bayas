@@ -1,7 +1,5 @@
-import { Component } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import Papa from 'papaparse';
 interface matrizConfusion {
@@ -15,7 +13,7 @@ interface matrizConfusion {
 
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, ReactiveFormsModule],
+  imports: [FormsModule, ReactiveFormsModule, CommonModule],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -84,6 +82,7 @@ export class App {
             this.file1Status = 1; // Archivo cargado correctamente
             this.errorMessage1 = ''; // Limpiar mensaje de error
             console.log('Archivo parseado', this.rawData1);
+            console.log(this.obtenerMatrizDiscretizada()); // <--- Discretización de la matriz
           } else if (fileId === 2) {
             this.rawData2 = data;
             this.file2Status = 1; // Archivo cargado correctamente
@@ -98,9 +97,7 @@ export class App {
           }
           return;
         }
-        console.log('Archivo parseado', this.rawData);
         // Para depurar y verificar el valor
-        console.log(this.obtenerMatrizDiscretizada());
       },
       error: (error) => {
         console.error('Error al leer el archivo.', error);
@@ -182,11 +179,10 @@ export class App {
     if (fileId === 1) this.errorMessage1 = msg;
     else this.errorMessage2 = msg;
   }
-  discretizeData(intervalos: number) {}
 
   obtenerCategorias() {
     // Asumo que la clase a predecir se encuentra en la última columna del dataset
-    return new Set(this.rawData.map((d) => d[d.length - 1]).filter((_, index) => index !== 0));
+    return new Set(this.rawData1.map((d) => d[d.length - 1]).filter((_, index) => index !== 0));
   }
 
   obtenerValorDiscretizado(rangoIntervalo: number, min: number, variableContinua: number) {
@@ -228,12 +224,12 @@ export class App {
     let rangoIntervalo = 0;
     let columna: any[] = [];
 
-    for (let columnas = 0; columnas < this.rawData[columnas].length; columnas++) {
+    for (let columnas = 0; columnas < this.rawData1[columnas].length; columnas++) {
       // Filas de la matriz
       // Hago esto para obtener como arreglo separados las columnas de la matriz, facilita los cálculos
       // También clasifica el tipo si es continua las transforma a número sino me retorna el string
       // El filter nada más lo utilizo para que no me retorne las cabeceras que vienen en la matriz original que están al inicio (0)
-      columna = this.rawData
+      columna = this.rawData1
         .map((d) => (Number(d[columnas]) ? Number(d[columnas]) : d[columnas]))
         .filter((_, index) => index !== 0);
 
