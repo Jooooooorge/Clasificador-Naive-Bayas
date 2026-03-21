@@ -1,5 +1,5 @@
 <main class="main">
-  <div class="container">
+  <form class="container" [formGroup]="formulario">
     <h1>Naive-Bayes</h1>
     <p>
       Implementación básica del algoritmo Naive Bayes con suavizado de laplace y función de densidad
@@ -25,7 +25,7 @@
     </div>
     <div>
       <label> Porcentaje de entrenamiento</label>
-      <input type="number" />
+      <input type="number" min="1" max="100" />
     </div>
     <div>
       <input type="radio" name="tipo_prueba" />
@@ -44,8 +44,8 @@
     </div>
     <div>
       <label>Intervalo de discretización</label>
-      <input type="number" />
+      <input type="number" min="1" max="100" formControlName="intervaloDiscretizacion" />
     </div>
-    <button>Procesar todo</button>
-  </div>
+    <button (click)="loadFile()">Procesar todo</button>
+  </form>
 </main>
