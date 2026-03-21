@@ -42,6 +42,10 @@ p {
 h1 {
   text-align: center;
 }
-.input-field {
-  display: none;
+.success-message {
+  color: #155724;
+}
+
+.error-message {
+  color: #721c24;
 }
