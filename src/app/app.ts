@@ -10,6 +10,16 @@ interface matrizConfusion {
   recall: boolean;
   resultado: 'TP' | 'TN' | 'FP' | 'FN';
 }
+interface metricas {}
+
+interface resultadoDistNormal {
+  columna: number;
+  categorias: {
+    nombre: string;
+    media: number;
+    desviacionEstandar: number;
+  };
+}
 
 @Component({
   selector: 'app-root',
@@ -47,7 +57,7 @@ export class App {
     const target = event.target as HTMLInputElement;
     if (target.files && target.files.length > 0) {
       const file = target.files[0];
-      console.log(`Archivo ${fileId} cargado en memoria:`, file.name);
+      // ***DEBUG console.log(`Archivo ${fileId} cargado en memoria:`, file.name);
       // Pasamos el archivo directamente en lugar de usar una variable global
       this.loadFile(file, fileId);
     }
@@ -87,8 +97,9 @@ export class App {
             this.rawData1 = data;
             this.file1Status = 1; // Archivo cargado correctamente
             this.errorMessage1 = ''; // Limpiar mensaje de error
-            console.log('Archivo parseado', this.rawData1);
-            console.log('Matriz discretizada:', this.obtenerMatrizDiscretizada(1)); // <--- Discretización de la matriz
+            // console.log('Archivo parseado', this.rawData1);
+            // console.log('Matriz discretizada:', this.obtenerMatrizDiscretizada(1)); // <--- Discretización de la matriz
+            console.log('Resultado distribución normal:', this.obtenerDistNormal(1));
           } else if (fileId === 2) {
             this.rawData2 = data;
             this.file2Status = 1; // Archivo cargado correctamente
@@ -186,16 +197,20 @@ export class App {
     if (fileId === 1) this.errorMessage1 = msg;
     else this.errorMessage2 = msg;
   }
-  onDatasetSelected() {
-    this.archivoExterno = !this.archivoExterno;
-    console.log('Checkbox cambiado, valor actual:', this.archivoExterno);
+  onDatasetSelected(bol: boolean) {
+    this.archivoExterno = bol;
+    // ***DEBUG console.log('Checkbox cambiado, valor actual:', this.archivoExterno);
   }
   // =============================================================================
-  // ===========================  EVALUACIÓN SIMPLE ==============================
+  // ===========================  EVALUACIÓN SIMPLE  =============================
   // =============================================================================
 
   // =============================================================================
-  // =============================  DISCRETIZACIÓN ===============================
+  // ==========================  EVALUACIÓN CRUZADA  =============================
+  // =============================================================================
+
+  // =============================================================================
+  // =============================  DISCRETIZACIÓN  ==============================
   // =============================================================================
   obtenerCategorias(fileid: 1 | 2) {
     // Asumo que la clase a predecir se encuentra en la última columna del dataset
@@ -284,4 +299,62 @@ export class App {
 
     return this.obtenerTraspuesta(matrizDiscretizada);
   }
+  // =============================================================================
+  // ===============================  DIST NORM  =================================
+  // =============================================================================
+  obtenerDistNormal(fileid: 1 | 2): resultadoDistNormal[] {
+    // Seleccionamos el dataset a utilizar
+    let rawData: string[][];
+    fileid === 1 ? (rawData = this.rawData1) : (rawData = this.rawData2);
+
+    //Matriz reusltado con los calculos de cada columna
+    let resultadoDistNormal: resultadoDistNormal[] = [];
+
+    // Obtener las categorias unicas de la clase objetivo
+    const categorias = Array.from(this.obtenerCategorias(fileid));
+    const totalCategorias = categorias.length; // Usar para las variables no continuas
+    let media: number[] = []; // Usar para guardar las medias de cada variable continua
+    let desviacionEstandar: number[] = []; // Usar para guardar las desviaciones estandar de cada variable continua
+
+    // Verificar que la columna sea continua, si es así calcular media y desviacion estandar, sino contar la frecuencia de cada categoria
+    for (let i = 0; i < rawData[0].length - 1; i++) {
+      let columna: any[] = rawData
+        .map((d) => (Number(d[i]) ? Number(d[i]) : d[i]))
+        .filter((_, index) => index !== 0);
+      //Ahora que la columna ya esta mapeada, vamos a calcular la media y desviacion por cada categoria de la clase objetivo
+      if (columna.every((elemento) => Number(elemento))) {
+        // Iterar por cada categoria para realizar los calculos de cada una
+        for (let j = 0; j < totalCategorias; j++) {
+          let columnaCategoria = columna.filter((_, index) => {
+            return rawData[index + 1][rawData[0].length - 1] === categorias[j];
+          });
+
+          // Media
+          const mediaCategoria =
+            columnaCategoria.reduce((a, b) => a + b, 0) / columnaCategoria.length;
+
+          // Desv std
+          const desviacionEstandarCategoria = Math.sqrt(
+            columnaCategoria.reduce((a, b) => a + Math.pow(b - mediaCategoria, 2), 0) /
+              columnaCategoria.length,
+          );
+
+          // Almacenar los resultados en la matriz resultadoDistNormal
+          resultadoDistNormal.push({
+            columna: i,
+            categorias: {
+              nombre: categorias[i],
+              media: mediaCategoria,
+              desviacionEstandar: desviacionEstandarCategoria,
+            },
+          });
+        }
+      } else {
+        // Implementar el conteo de frecuencia para las variables discretas
+      }
+    }
+    return resultadoDistNormal;
+  }
+
+  obtenerEvaluacionCruzada(fileid: 1 | 2) {}
 }
