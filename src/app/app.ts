@@ -111,7 +111,9 @@ export class App {
       },
     });
   }
-
+  // =============================================================================
+  // ===========================  EVALUACIÓN SIMPLE ==============================
+  // =============================================================================
   realizarEntrenamientoSimple() {
     // En todos los ciclos anidados iteré por columnas porque me parece más intuitivo y me confunde menos
     const matrizDiscretizada = this.obtenerMatrizDiscretizada(1);
@@ -345,9 +347,6 @@ export class App {
     this.archivoExterno = !this.archivoExterno;
     console.log('Checkbox cambiado, valor actual:', this.archivoExterno);
   }
-  // =============================================================================
-  // ===========================  EVALUACIÓN SIMPLE ==============================
-  // =============================================================================
 
   // =============================================================================
   // =============================  DISCRETIZACIÓN ===============================
