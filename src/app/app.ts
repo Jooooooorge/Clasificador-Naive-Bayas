@@ -10,7 +10,27 @@ interface matrizConfusion {
   recall: boolean;
   resultado: 'TP' | 'TN' | 'FP' | 'FN';
 }
+interface metricas {}
 
+interface resultadoColumStats {
+  columna: number;
+  categorias: {
+    nombre: string;
+    media: number;
+    desviacionEstandar: number;
+  }[];
+}
+interface resultadoDistNorm {
+  columna: number;
+  categoria: string;
+  resultado: number[];
+}
+interface resultadoFuncionDensidad {
+  instancia: number;
+  scores: {
+    [categoria: string]: number; // Ejemplo salida { "iris-setosa": 1.456, "iris-versicolor": 1.092, "iris-virgnica": 1.20}
+  };
+}
 @Component({
   selector: 'app-root',
   imports: [FormsModule, ReactiveFormsModule, CommonModule],
@@ -48,7 +68,7 @@ export class App {
     const target = event.target as HTMLInputElement;
     if (target.files && target.files.length > 0) {
       const file = target.files[0];
-      console.log(`Archivo ${fileId} cargado en memoria:`, file.name);
+      // ***DEBUG console.log(`Archivo ${fileId} cargado en memoria:`, file.name);
       // Pasamos el archivo directamente en lugar de usar una variable global
       this.loadFile(file, fileId);
     }
@@ -82,19 +102,21 @@ export class App {
 
         // Validamos y Asignamos el resultado a la variable global
         if (this.validateFile(data, file, fileId)) {
-          console.log('Archivo', file.name, 'valido');
+          // ***DEBUG console.log('Archivo', file.name, 'valido');
           // Validar primer archivo
           if (fileId === 1) {
             this.rawData1 = data;
             this.file1Status = 1; // Archivo cargado correctamente
             this.errorMessage1 = ''; // Limpiar mensaje de error
-            console.log('Archivo parseado', this.rawData1);
+            // console.log('Archivo parseado', this.rawData1);
+            // console.log('Matriz discretizada:', this.obtenerMatrizDiscretizada(1)); // <--- Discretización de la matriz
+            console.log('DEBUG:', this.obtenerFuncionDensidad(1));
           } else if (fileId === 2) {
             this.rawData2 = data;
             this.file2Status = 1; // Archivo cargado correctamente
             this.errorMessage2 = ''; // Limpiar mensaje de error
-            console.log('Archivo parseado 2', this.rawData2);
-            console.log('Matriz discretizada 2:', this.obtenerMatrizDiscretizada(2));
+            // ***DEBUG console.log('Archivo parseado 2', this.rawData2);
+            // ***DEBUG console.log('Matriz discretizada 2:', this.obtenerMatrizDiscretizada(2));
           }
         } else {
           if (fileId === 1) {
@@ -118,7 +140,7 @@ export class App {
   }
 
   validateFile(file: any, originalFile: File, fileId: 1 | 2): boolean {
-    console.log('Validando archivo...');
+    // ***DEBUG console.log('Validando archivo...');
     if (
       this.validateVacios(file, fileId) &&
       this.validateFormat(file, originalFile, fileId) &&
@@ -126,7 +148,7 @@ export class App {
     ) {
       return true;
     }
-    console.log('Archivo invalido');
+    // ***DEBUG console.log('Archivo invalido');
     return false;
   }
   validateTargetClass(file: any, fileId: 1 | 2): boolean {
@@ -135,7 +157,7 @@ export class App {
 
     if (file[1][0] && file[1][0].trim() !== '' && isNaN(Number(file[1][0]))) {
       // console.log('Clase encontrada:', file[1][0]);
-      console.log('Si existe una clase objetivo');
+      // ***DEBUG console.log('Si existe una clase objetivo');
       this.claseObjetivo = 0; // Si la clase objetivo se encuentra en la primera columna, asignamos el valor 0 a la variable global
       return true;
     }
@@ -145,30 +167,30 @@ export class App {
       isNaN(Number(file[1][file[0].length - 1]))
     ) {
       // console.log('Clase encontrada:', file[1][file[0].length - 1]);
-      console.log('Si existe una clase objetivo');
+      // ***DEBUG console.log('Si existe una clase objetivo');
       this.claseObjetivo = 1; // Si la clase objetivo se encuentra en la ultima columna, asignamos el valor 1 a la variable global
       return true;
     }
     // Mensaje de error
-    console.log(
-      'No se encontro una clase objetivo\nValor de la primera columna:',
-      file[1][0],
-      '\nValor de la ultima columna:',
-      file[1][file[0].length - 1],
-    );
+    // console.log(
+    //   'No se encontro una clase objetivo\nValor de la primera columna:',
+    //   file[1][0],
+    //   '\nValor de la ultima columna:',
+    //   file[1][file[0].length - 1],
+    // );
     this.setErrorMessage('No se encontro una clase objetivo', fileId);
 
     return false;
   }
   validateFormat(file: any, originalFile: File, fileId: 1 | 2): boolean {
     const nombre = originalFile.name || '';
-    console.log('nombre', nombre);
+    // ***DEBUG console.log('nombre', nombre);
     if (nombre.endsWith('.csv') || nombre.endsWith('.data')) {
-      console.log('Archivo con formato valido');
+      // ***DEBUG console.log('Archivo con formato valido');
       this.setErrorMessage('Formato invalido', fileId);
       return true;
     }
-    console.log('Archivo con formato invalido');
+    // ***DEBUG console.log('Archivo con formato invalido');
     return false;
   }
   validateVacios(file: any, fileId: 1 | 2): boolean {
@@ -179,7 +201,7 @@ export class App {
           file[i][j] === undefined ||
           file[i][j].toString().trim() === ''
         ) {
-          console.log('Se encontro un dato vacio');
+          // ***DEBUG console.log('Se encontro un dato vacio');
           this.setErrorMessage('Tiene datos faltantes', fileId);
           return false;
         }
@@ -191,13 +213,20 @@ export class App {
     if (fileId === 1) this.errorMessage1 = msg;
     else this.errorMessage2 = msg;
   }
-  onDatasetSelected() {
-    this.archivoExterno = !this.archivoExterno;
-    console.log('Checkbox cambiado, valor actual:', this.archivoExterno);
+  onDatasetSelected(bol: boolean) {
+    this.archivoExterno = bol;
+    // ***DEBUG console.log('Checkbox cambiado, valor actual:', this.archivoExterno);
   }
+  // =============================================================================
+  // ===========================  EVALUACIÓN SIMPLE  =============================
+  // =============================================================================
 
   // =============================================================================
-  // =============================  DISCRETIZACIÓN ===============================
+  // ==========================  EVALUACIÓN CRUZADA  =============================
+  // =============================================================================
+
+  // =============================================================================
+  // =============================  DISCRETIZACIÓN  ==============================
   // =============================================================================
   obtenerCategorias(fileid: 1 | 2) {
     // Asumo que la clase a predecir se encuentra en la última columna del dataset
@@ -297,6 +326,193 @@ export class App {
 
     return this.obtenerTraspuesta(matrizDiscretizada);
   }
+<<<<<<< ux-upgrades
+  // =============================================================================
+  // =====================  DIST NORM + FUNCIÓN DENSIDAD  ========================
+  // =============================================================================
+  obtenerColumStats(fileid: 1 | 2): resultadoColumStats[] {
+    // Seleccionamos el dataset a utilizar
+    let rawData: string[][];
+    fileid === 1 ? (rawData = this.rawData1) : (rawData = this.rawData2);
+
+    //Matriz reusltado con los calculos de cada columna
+    let resultadoColumStats: resultadoColumStats[] = [];
+
+    // Obtener las categorias unicas de la clase objetivo
+    const categorias = Array.from(this.obtenerCategorias(fileid));
+    const totalCategorias = categorias.length; // Usar para las variables no continuas
+    let media: number = 0; // Usar para guardar las medias de cada variable continua
+    let desviacionEstandar: number = 0; // Usar para guardar las desviaciones estandar de cada variable continua
+    let distNorm: number = 0;
+    // Verificar que la columna sea continua, si es así calcular media y desviacion estandar, sino contar la frecuencia de cada categoria
+    for (let i = 0; i < rawData[0].length - 1; i++) {
+      let columna: any[] = rawData
+        .map((d) => (Number(d[i]) ? Number(d[i]) : d[i]))
+        .filter((_, index) => index !== 0);
+      const categoriaStats: resultadoColumStats['categorias'] = [];
+
+      //Ahora que la columna ya esta mapeada, vamos a calcular la media y desviacion por cada categoria de la clase objetivo
+      if (columna.every((elemento) => Number(elemento))) {
+        // Iterar por cada categoria para realizar los calculos de cada una
+        for (let j = 0; j < totalCategorias; j++) {
+          let columnaCategoria = columna.filter((_, index) => {
+            return rawData[index + 1][rawData[0].length - 1] === categorias[j];
+          }) as number[];
+
+          // Media
+          const mediaCategoria =
+            columnaCategoria.reduce((a, b) => a + b, 0) / columnaCategoria.length;
+
+          // Desv std
+          const desviacionEstandarCategoria = Math.sqrt(
+            columnaCategoria.reduce((a, b) => a + Math.pow(b - mediaCategoria, 2), 0) /
+              columnaCategoria.length,
+          );
+
+          // DEBUG
+          // Almacenar los resultados en la matriz resultadoDistNormal
+          categoriaStats.push({
+            nombre: categorias[j],
+            media: mediaCategoria,
+            desviacionEstandar: desviacionEstandarCategoria,
+          });
+        }
+      } else {
+        // Regresar 0 para que la función distNorm lo detecte y use suavizado de laplace
+        for (let j = 0; j < totalCategorias; j++) {
+          categoriaStats.push({
+            nombre: categorias[j],
+            media: 0,
+            desviacionEstandar: 0,
+          });
+        }
+      }
+      resultadoColumStats.push({ columna: i, categorias: categoriaStats });
+    }
+    return resultadoColumStats; // Retornar stats de las categorias
+  }
+
+  obtenerDistNorm(fileid: 1 | 2): resultadoDistNorm[] {
+    // Seleccionar dataset y eliminar la cabecera
+    let rawData: string[][];
+    fileid === 1
+      ? (rawData = this.rawData1.filter((_, index) => index !== 0))
+      : (rawData = this.rawData2.filter((_, index) => index !== 0));
+
+    let resultadoDist: resultadoDistNorm[] = [];
+    const columStats = this.obtenerColumStats(fileid);
+
+    for (const statCol of columStats) {
+      const i = statCol.columna; // Guardada para devolver el valor en resultadoDistNorm
+      // ***DEBUG console.log('Statcol', statCol);
+      const valoresColumna: number[] = rawData
+        .map((fila) => Number(fila[i]))
+        .filter((v) => !isNaN(v));
+
+      const esCategorica = statCol.categorias.every(
+        (cat) => cat.media === 0 && cat.desviacionEstandar === 0,
+      );
+      // Si la variables es categorica realizar suavizado de laplace
+      if (esCategorica) {
+        const valoresUnicos = Array.from(new Set(rawData.map((fila) => fila[i])));
+        const k = valoresUnicos.length;
+        for (const cat of statCol.categorias) {
+          // Contar cuántas veces aparece cada valor dentro de esta categoría
+          let conteoValores: any = {};
+          for (let v = 0; v < valoresUnicos.length; v++) {
+            conteoValores[valoresUnicos[v]] = 0;
+          }
+
+          let frecuenciaClase = 0;
+          for (let f = 0; f < rawData.length; f++) {
+            if (rawData[f][rawData[f].length - 1] === cat.nombre) {
+              conteoValores[rawData[f][i]]++;
+              frecuenciaClase++;
+            }
+          }
+
+          // Por cada registro, buscar qué valor tiene y asignarle su probabilidad
+          const distLaplaceResultados = rawData.map((fila) => {
+            const valorRegistro = fila[i];
+            const conteo = conteoValores[valorRegistro] ?? 0;
+            return (conteo + 1) / (frecuenciaClase + k); // Suavizante
+          });
+
+          resultadoDist.push({
+            columna: i,
+            categoria: cat.nombre,
+            resultado: distLaplaceResultados,
+          });
+        }
+      } else {
+        for (const cat of statCol.categorias) {
+          // Calcular la dist norm para cada valor de la categoría
+          const distNormResultados = valoresColumna.map((x) =>
+            this.calcularDistNorm(x, cat.media, cat.desviacionEstandar),
+          );
+
+          resultadoDist.push({
+            columna: i,
+            categoria: cat.nombre,
+            resultado: distNormResultados,
+          });
+        }
+      }
+    }
+    return resultadoDist;
+  }
+  // f(x) = (1 / (σ√2π)) * e^(-(x-μ)²/2σ²)
+  calcularDistNorm(x: number, media: number, desviacion: number): number {
+    if (desviacion === 0) return x === media ? 1 : 0; // evitar división por cero
+    const exponente = -Math.pow(x - media, 2) / (2 * Math.pow(desviacion, 2));
+
+    return (1 / (desviacion * Math.sqrt(2 * Math.PI))) * Math.exp(exponente);
+  }
+
+  obtenerFuncionDensidad(fileid: 1 | 2): resultadoFuncionDensidad[] {
+    let rawData: string[][];
+    fileid === 1
+      ? (rawData = this.rawData1.filter((_, index) => index !== 0))
+      : (rawData = this.rawData2.filter((_, index) => index !== 0));
+
+    // Obtener el resultado de la Dist Norm y las categorias de la claseObjetivo
+    const resultadoDistNorm = this.obtenerDistNorm(fileid);
+    const categorias = Array.from(this.obtenerCategorias(fileid));
+    // ***DEBUG console.log("Categorias:", categorias);
+    // Contar cuantes veces aparece categoria en la clase objetivo
+    let conteoCategorias: any = {};
+    for (let i = 0; i < categorias.length; i++) {
+      conteoCategorias[categorias[i]] = 0;
+    }
+    for (let i = 0; i < rawData.length; i++) {
+      const clase = rawData[i][rawData[0].length - 1];
+      conteoCategorias[clase]++;
+    }
+
+    //***DEBUG console.log("Conteo:", conteoCategorias);
+    let resultado: resultadoFuncionDensidad[] = [];
+    for (let i = 0; i < rawData.length; i++) {
+      let scores: any = {};
+
+      for (let j = 0; j < categorias.length; j++) {
+        const cat = categorias[j];
+        const probabilidadPriori = conteoCategorias[cat] / rawData.length;
+
+        // Filtramos en resultadoDistNorm las celdas que correspondan a esta categoría
+        let score = probabilidadPriori;
+        for (let k = 0; k < resultadoDistNorm.length; k++) {
+          if (resultadoDistNorm[k].categoria === cat) {
+            score *= resultadoDistNorm[k].resultado[i];
+          }
+        }
+
+        scores[cat] = score;
+      }
+
+      resultado.push({ instancia: i, scores });
+    }
+    return resultado;
+=======
 
   // =============================================================================
   // ===========================  EVALUACIÓN SIMPLE ==============================
@@ -449,5 +665,6 @@ export class App {
     }
 
     console.log('Precisión: ', correctos / total);
+>>>>>>> master
   }
 }
