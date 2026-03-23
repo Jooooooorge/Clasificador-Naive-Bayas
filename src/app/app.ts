@@ -31,6 +31,11 @@ interface resultadoFuncionDensidad {
     [categoria: string]: number; // Ejemplo salida { "iris-setosa": 1.456, "iris-versicolor": 1.092, "iris-virgnica": 1.20}
   };
 }
+interface resultadoPrediccion {
+  instancia: number;
+  claseReal: string;
+  clasePredicha: string;
+}
 @Component({
   selector: 'app-root',
   imports: [FormsModule, ReactiveFormsModule, CommonModule],
@@ -41,11 +46,11 @@ export class App {
   Intervalos: number = 0;
   claseObjetivo: number = 0; // 0 para la primera columna, 1 para la ultima columna
   archivoExterno: boolean = false; // Variable para controlar si se cargó un archivo externo o no
-
+  tipoEvaluación: string = '';
   // Dataset original sin procesar, se asigna al cargar el archivo
   rawData1: string[][] = [];
   rawData2: string[][] = [];
-
+  resultadosPrediccion: resultadoPrediccion[] = [];
   // Manejar el estado de carga de los archivos
   file1Status: number = 0; // 0 para no cargado, 1 para cargado correctamente, 2 para error
   file2Status: number = 0; // 0 para no cargado, 1 para cargado correctamente, 2 para error
@@ -58,6 +63,7 @@ export class App {
   formulario = this.fb.group({
     porcentajeEntrenamiento: ['', [Validators.required]],
     intervaloDiscretizacion: ['', [Validators.required]],
+    kVeces: ['', [Validators.required]],
   });
 
   // =============================================================================
@@ -73,7 +79,10 @@ export class App {
       this.loadFile(file, fileId);
     }
   }
-
+  setTipoEvaluacion(tipo: string) {
+    this.tipoEvaluación = tipo;
+    console.log('Tipo de evaluación', this.tipoEvaluación);
+  }
   // Función para procesar el archivo CSV, mapearlo, validar su formato y vacíos
   loadFile(file: File, fileId: 1 | 2) {
     if (!file) {
@@ -110,7 +119,7 @@ export class App {
             this.errorMessage1 = ''; // Limpiar mensaje de error
             // console.log('Archivo parseado', this.rawData1);
             // console.log('Matriz discretizada:', this.obtenerMatrizDiscretizada(1)); // <--- Discretización de la matriz
-            console.log('DEBUG:', this.obtenerFuncionDensidad(1));
+            // console.log('DEBUG:', this.obtenerFuncionDensidad(1));
           } else if (fileId === 2) {
             this.rawData2 = data;
             this.file2Status = 1; // Archivo cargado correctamente
@@ -135,8 +144,29 @@ export class App {
   }
 
   calcular() {
-    console.log('Matriz discretizada:', this.obtenerMatrizDiscretizada(1));
-    this.realizarEntrenamientoSimple();
+    // Validar si se va a realizar el calculo con variables categorias o mixtas/continuas
+    const intervaloDiscretizacion = this.formulario.value.intervaloDiscretizacion;
+    const modoCategórico = intervaloDiscretizacion && intervaloDiscretizacion !== '0';
+    const fileid: 1 | 2 = this.archivoExterno ? 2 : 1;
+
+    console.log(
+      'Categorico:',
+      modoCategórico,
+      'Archivo externo:',
+      this.archivoExterno,
+      'Tipo Evaluacion:',
+      this.tipoEvaluación,
+    );
+
+    if (this.tipoEvaluación === 'simple') {
+      console.log('Entro a simple');
+      this.realizarEntrenamientoSimple(fileid);
+    } else if (this.tipoEvaluación === 'cruzada') {
+      console.log('Entro a kfold');
+      this.realizarEntrenamientoKFold(fileid);
+    }
+
+    console.log('Resultados', this.resultadosPrediccion);
   }
 
   validateFile(file: any, originalFile: File, fileId: 1 | 2): boolean {
@@ -217,20 +247,20 @@ export class App {
     this.archivoExterno = bol;
     // ***DEBUG console.log('Checkbox cambiado, valor actual:', this.archivoExterno);
   }
-  // =============================================================================
-  // ===========================  EVALUACIÓN SIMPLE  =============================
-  // =============================================================================
-
-  // =============================================================================
-  // ==========================  EVALUACIÓN CRUZADA  =============================
-  // =============================================================================
 
   // =============================================================================
   // =============================  DISCRETIZACIÓN  ==============================
   // =============================================================================
-  obtenerCategorias(fileid: 1 | 2) {
+  obtenerCategorias(fileid: 1 | 2, filas?: string[][]) {
     // Asumo que la clase a predecir se encuentra en la última columna del dataset
     let rawData: string[][];
+    if (filas) {
+      rawData = filas;
+    } else {
+      fileid === 1
+        ? (rawData = this.rawData1.filter((_, index) => index !== 0))
+        : (rawData = this.rawData2.filter((_, index) => index !== 0));
+    }
     fileid === 1 ? (rawData = this.rawData1) : (rawData = this.rawData2);
     return new Set(
       rawData
@@ -329,11 +359,16 @@ export class App {
   // =============================================================================
   // =====================  DIST NORM + FUNCIÓN DENSIDAD  ========================
   // =============================================================================
-  obtenerColumStats(fileid: 1 | 2): resultadoColumStats[] {
+  obtenerColumStats(fileid: 1 | 2, filas: string[][]): resultadoColumStats[] {
     // Seleccionamos el dataset a utilizar
     let rawData: string[][];
-    fileid === 1 ? (rawData = this.rawData1) : (rawData = this.rawData2);
-
+    if (filas) {
+      rawData = filas;
+    } else {
+      fileid === 1
+        ? (rawData = this.rawData1.filter((_, index) => index !== 0))
+        : (rawData = this.rawData2.filter((_, index) => index !== 0));
+    }
     //Matriz reusltado con los calculos de cada columna
     let resultadoColumStats: resultadoColumStats[] = [];
 
@@ -391,15 +426,18 @@ export class App {
     return resultadoColumStats; // Retornar stats de las categorias
   }
 
-  obtenerDistNorm(fileid: 1 | 2): resultadoDistNorm[] {
+  obtenerDistNorm(fileid: 1 | 2, filas?: string[][]): resultadoDistNorm[] {
     // Seleccionar dataset y eliminar la cabecera
     let rawData: string[][];
-    fileid === 1
-      ? (rawData = this.rawData1.filter((_, index) => index !== 0))
-      : (rawData = this.rawData2.filter((_, index) => index !== 0));
-
+    if (filas) {
+      rawData = filas;
+    } else {
+      fileid === 1
+        ? (rawData = this.rawData1.filter((_, index) => index !== 0))
+        : (rawData = this.rawData2.filter((_, index) => index !== 0));
+    }
     let resultadoDist: resultadoDistNorm[] = [];
-    const columStats = this.obtenerColumStats(fileid);
+    const columStats = this.obtenerColumStats(fileid, rawData);
 
     for (const statCol of columStats) {
       const i = statCol.columna; // Guardada para devolver el valor en resultadoDistNorm
@@ -468,12 +506,16 @@ export class App {
     return (1 / (desviacion * Math.sqrt(2 * Math.PI))) * Math.exp(exponente);
   }
 
-  obtenerFuncionDensidad(fileid: 1 | 2): resultadoFuncionDensidad[] {
+  obtenerFuncionDensidad(fileid: 1 | 2, filas?: string[][]): resultadoFuncionDensidad[] {
     let rawData: string[][];
-    fileid === 1
-      ? (rawData = this.rawData1.filter((_, index) => index !== 0))
-      : (rawData = this.rawData2.filter((_, index) => index !== 0));
-
+    // Aceptar que solo una parte del dataset sea calculado, para la evaluación cruzada
+    if (filas) {
+      rawData = filas;
+    } else {
+      fileid === 1
+        ? (rawData = this.rawData1.filter((_, index) => index !== 0))
+        : (rawData = this.rawData2.filter((_, index) => index !== 0));
+    }
     // Obtener el resultado de la Dist Norm y las categorias de la claseObjetivo
     const resultadoDistNorm = this.obtenerDistNorm(fileid);
     const categorias = Array.from(this.obtenerCategorias(fileid));
@@ -515,153 +557,428 @@ export class App {
   // =============================================================================
   // ===========================  EVALUACIÓN SIMPLE ==============================
   // =============================================================================
-  realizarEntrenamientoSimple() {
+  realizarEntrenamientoSimple(fileid: 1 | 2) {
+    // Limpiar la variable global
+    this.resultadosPrediccion = [];
     // En todos los ciclos anidados iteré por columnas porque me parece más intuitivo y me confunde menos
-    const matrizDiscretizada = this.obtenerMatrizDiscretizada(1);
+    const intervaloDiscretizacion = this.formulario.value.intervaloDiscretizacion;
     const porcentajeEntrenamiento = this.formulario.value.porcentajeEntrenamiento;
 
-    if (!matrizDiscretizada) {
-      console.error('La matriz discretizada no se encuentra definida');
-      return;
-    }
-
+    const modoCategórico = intervaloDiscretizacion && intervaloDiscretizacion !== '0';
     if (!porcentajeEntrenamiento) {
       console.error('El porcentaje de entrenamiento no se encuentra definido');
       return;
     }
+    // Flujo categorico
+    if (modoCategórico) {
+      const matrizDiscretizada = this.obtenerMatrizDiscretizada(fileid);
 
-    // Mezclo las filas de la matriz, lo hago porque en veces el dataset viene ordenado y salen frecuencias cero
-    matrizDiscretizada.sort(() => Math.random() - 0.5);
-
-    const clases = Array.from(this.obtenerCategorias(1));
-    const limiteSuperiorEntrenamiento = Math.floor(
-      matrizDiscretizada.length * (parseFloat(porcentajeEntrenamiento) / 100),
-    );
-
-    let objetoConteo: any = {};
-    for (let i = 0; i < clases.length; i++) {
-      objetoConteo = {
-        ...objetoConteo,
-        [clases[i]]: { frecuencia: 0 },
-      };
-    }
-
-    let datos = matrizDiscretizada.map((arr) =>
-      this.claseObjetivo === 1 ? arr[arr.length - 1] : arr[0],
-    );
-
-    for (let i = 0; i < limiteSuperiorEntrenamiento; i++) {
-      const variableClaseObjetivo = datos[i];
-      objetoConteo[variableClaseObjetivo]['frecuencia']++;
-    }
-
-    // Realizar el conteo!!!
-    for (let columnas = 0; columnas < matrizDiscretizada[0].length - 1; columnas++) {
-      for (let filas = 0; filas < limiteSuperiorEntrenamiento; filas++) {
-        const nombreCampoColumna = 'Columna ' + (columnas + 1);
-        const nombreCampoCategoria = matrizDiscretizada[filas][columnas];
-        const nombreClase =
-          this.claseObjetivo === 1
-            ? matrizDiscretizada[filas][matrizDiscretizada[filas].length - 1]
-            : matrizDiscretizada[filas][0];
-
-        if (!objetoConteo[nombreClase][nombreCampoColumna])
-          objetoConteo[nombreClase][nombreCampoColumna] = {};
-        if (!objetoConteo[nombreClase][nombreCampoColumna][nombreCampoCategoria])
-          objetoConteo[nombreClase][nombreCampoColumna][nombreCampoCategoria] = 0;
-
-        objetoConteo[nombreClase][nombreCampoColumna][nombreCampoCategoria]++;
+      if (!matrizDiscretizada) {
+        console.error('La matriz discretizada no se encuentra definida');
+        return;
       }
-    }
 
-    let valoresUnicosPorColumna: any = {};
-    for (let columnas = 0; columnas < matrizDiscretizada[0].length - 1; columnas++) {
-      const nombreCampoColumna = 'Columna ' + (columnas + 1);
-      const valoresUnicos = new Set(matrizDiscretizada.map((arr) => arr[columnas]));
-      valoresUnicosPorColumna[nombreCampoColumna] = valoresUnicos.size;
-    }
+      // Mezclo las filas de la matriz, lo hago porque en veces el dataset viene ordenado y salen frecuencias cero
+      matrizDiscretizada.sort(() => Math.random() - 0.5);
 
-    let objetoProbabilidades: any = {};
-    for (let i = 0; i < clases.length; i++) {
-      objetoProbabilidades[clases[i]] = {
-        probabilidadFrecuencia: objetoConteo[clases[i]].frecuencia / limiteSuperiorEntrenamiento,
-      };
-    }
+      const clases = Array.from(this.obtenerCategorias(1));
+      const limiteSuperiorEntrenamiento = Math.floor(
+        matrizDiscretizada.length * (parseFloat(porcentajeEntrenamiento) / 100),
+      );
 
-    // Aplicar el suavizado y cálculo de probabilidades
-    for (const [nombreClase, dataClase] of Object.entries(objetoConteo)) {
-      const claseInfo = dataClase as any;
+      let objetoConteo: any = {};
+      for (let i = 0; i < clases.length; i++) {
+        objetoConteo = {
+          ...objetoConteo,
+          [clases[i]]: { frecuencia: 0 },
+        };
+      }
 
-      for (const columna in valoresUnicosPorColumna) {
-        const k = valoresUnicosPorColumna[columna];
+      let datos = matrizDiscretizada.map((arr) =>
+        this.claseObjetivo === 1 ? arr[arr.length - 1] : arr[0],
+      );
 
-        // Si la columna no existe en esa clase, inicializarla
-        if (!claseInfo[columna]) {
-          claseInfo[columna] = {};
+      for (let i = 0; i < limiteSuperiorEntrenamiento; i++) {
+        const variableClaseObjetivo = datos[i];
+        objetoConteo[variableClaseObjetivo]['frecuencia']++;
+      }
+
+      // Realizar el conteo!!!
+      for (let columnas = 0; columnas < matrizDiscretizada[0].length - 1; columnas++) {
+        for (let filas = 0; filas < limiteSuperiorEntrenamiento; filas++) {
+          const nombreCampoColumna = 'Columna ' + (columnas + 1);
+          const nombreCampoCategoria = matrizDiscretizada[filas][columnas];
+          const nombreClase =
+            this.claseObjetivo === 1
+              ? matrizDiscretizada[filas][matrizDiscretizada[filas].length - 1]
+              : matrizDiscretizada[filas][0];
+
+          if (!objetoConteo[nombreClase][nombreCampoColumna])
+            objetoConteo[nombreClase][nombreCampoColumna] = {};
+          if (!objetoConteo[nombreClase][nombreCampoColumna][nombreCampoCategoria])
+            objetoConteo[nombreClase][nombreCampoColumna][nombreCampoCategoria] = 0;
+
+          objetoConteo[nombreClase][nombreCampoColumna][nombreCampoCategoria]++;
+        }
+      }
+
+      let valoresUnicosPorColumna: any = {};
+      for (let columnas = 0; columnas < matrizDiscretizada[0].length - 1; columnas++) {
+        const nombreCampoColumna = 'Columna ' + (columnas + 1);
+        const valoresUnicos = new Set(matrizDiscretizada.map((arr) => arr[columnas]));
+        valoresUnicosPorColumna[nombreCampoColumna] = valoresUnicos.size;
+      }
+
+      let objetoProbabilidades: any = {};
+      for (let i = 0; i < clases.length; i++) {
+        objetoProbabilidades[clases[i]] = {
+          probabilidadFrecuencia: objetoConteo[clases[i]].frecuencia / limiteSuperiorEntrenamiento,
+        };
+      }
+
+      // Aplicar el suavizado y cálculo de probabilidades
+      for (const [nombreClase, dataClase] of Object.entries(objetoConteo)) {
+        const claseInfo = dataClase as any;
+
+        for (const columna in valoresUnicosPorColumna) {
+          const k = valoresUnicosPorColumna[columna];
+
+          // Si la columna no existe en esa clase, inicializarla
+          if (!claseInfo[columna]) {
+            claseInfo[columna] = {};
+          }
+
+          // Obtener todos los valores posibles de esa columna
+          const valoresUnicos = new Set(
+            matrizDiscretizada
+              .slice(0, limiteSuperiorEntrenamiento)
+              .map((arr) => arr[parseInt(columna.split(' ')[1]) - 1]),
+          );
+
+          // Crear estructura en probabilidades
+          if (!objetoProbabilidades[nombreClase][columna]) {
+            objetoProbabilidades[nombreClase][columna] = {};
+          }
+
+          valoresUnicos.forEach((valorCategoria: any) => {
+            const conteo = claseInfo[columna][valorCategoria] ?? 0;
+            const probabilidad = (conteo + 1) / (claseInfo.frecuencia + k);
+            objetoProbabilidades[nombreClase][columna][valorCategoria] = probabilidad;
+          });
+        }
+      }
+
+      let resultado: any = {};
+      for (let i = 0; i < clases.length; i++) {
+        resultado = {
+          ...resultado,
+          [clases[i]]: { probabilidad: 0 },
+        };
+      }
+
+      function predecir(fila: any[]) {
+        let resultados: any = {};
+
+        for (const clase in objetoProbabilidades) {
+          let prob = objetoProbabilidades[clase].probabilidadFrecuencia;
+
+          fila.slice(0, -1).forEach((valor, index) => {
+            const columna = 'Columna ' + (index + 1);
+            const probCondicional = objetoProbabilidades[clase][columna]?.[valor] ?? 1e-6;
+            prob *= probCondicional;
+          });
+
+          resultados[clase] = prob;
         }
 
-        // Obtener todos los valores posibles de esa columna
-        const valoresUnicos = new Set(
-          matrizDiscretizada
-            .slice(0, limiteSuperiorEntrenamiento)
-            .map((arr) => arr[parseInt(columna.split(' ')[1]) - 1]),
+        // Elegir la mejor clase
+        const clasePredicha = Object.entries(resultados).sort(
+          (a, b) => (b[1] as number) - (a[1] as number),
+        )[0][0];
+
+        return { clasePredicha, resultados };
+      }
+
+      // Predicción de los datos
+      let correctos = 0;
+      let total = 0;
+      for (let i = limiteSuperiorEntrenamiento; i < matrizDiscretizada.length; i++) {
+        const fila = matrizDiscretizada[i];
+        const claseReal = this.claseObjetivo === 1 ? fila[fila.length - 1] : fila[0];
+        const { clasePredicha, resultados } = predecir(fila);
+        this.resultadosPrediccion.push({ instancia: i, claseReal, clasePredicha });
+        if (clasePredicha === claseReal) correctos++;
+        total++;
+      }
+
+      console.log('Precisión: ', correctos / total);
+    } else {
+      let rawData: string[][];
+      fileid === 1
+        ? (rawData = this.rawData1.filter((_, index) => index !== 0))
+        : (rawData = this.rawData2.filter((_, index) => index !== 0));
+
+      // Mezclo las filas igual que en el camino categórico
+      rawData.sort(() => Math.random() - 0.5);
+
+      const limiteSuperiorEntrenamiento = Math.floor(
+        rawData.length * (parseFloat(porcentajeEntrenamiento) / 100),
+      );
+
+      const filasTrain: string[][] = rawData.slice(0, limiteSuperiorEntrenamiento);
+      const filasTest: string[][] = rawData.slice(limiteSuperiorEntrenamiento);
+
+      let correctos = 0;
+
+      for (let i = 0; i < filasTest.length; i++) {
+        // Mismo patrón que kFold: train fijo + fila de test al final
+        const filaParaEvaluar: string[][] = [...filasTrain, filasTest[i]];
+        const scoresEvaluacion = this.obtenerFuncionDensidad(fileid, filaParaEvaluar);
+
+        const scoresInstancia = scoresEvaluacion[scoresEvaluacion.length - 1].scores;
+
+        const clasePredicha = Object.entries(scoresInstancia).sort(
+          (a, b) => (b[1] as number) - (a[1] as number),
+        )[0][0];
+
+        const claseReal = filasTest[i][filasTest[i].length - 1];
+
+        this.resultadosPrediccion.push({
+          instancia: limiteSuperiorEntrenamiento + i,
+          claseReal,
+          clasePredicha,
+        });
+
+        if (clasePredicha === claseReal) correctos++;
+      }
+
+      console.log('Precisión: ', correctos / filasTest.length);
+    }
+  }
+  // =============================================================================
+  // ==========================  EVALUACIÓN CRUZADA  =============================
+  // =============================================================================
+  realizarEntrenamientoKFold(fileid: 1 | 2) {
+    this.resultadosPrediccion = [];
+
+    // Obtenemos los valores de KVeces, y vemos si se va a
+    const intervaloDiscretizacion = this.formulario.value.intervaloDiscretizacion;
+    const kVeces = this.formulario.value.kVeces;
+    // Validar que exista un valor
+    if (!kVeces) {
+      console.error('El número de folds no se encuentra definido');
+      return;
+    }
+
+    const k = parseInt(kVeces);
+    const modoCategórico = intervaloDiscretizacion && intervaloDiscretizacion !== '0'; // Validar si los datos son categoricos o mixtos
+
+    // Flujo categorico
+    if (modoCategórico) {
+      //Obtenemos la matriz discretizada
+      const matrizDiscretizada = this.obtenerMatrizDiscretizada(fileid);
+
+      if (!matrizDiscretizada) {
+        console.error('La matriz discretizada no se encuentra definida');
+        return;
+      }
+
+      // Mezclo las filas de la matriz, lo hago porque en veces el dataset viene ordenado y salen frecuencias cero
+      matrizDiscretizada.sort(() => Math.random() - 0.5);
+
+      const clases = Array.from(this.obtenerCategorias(fileid));
+      const tamanoFold = Math.floor(matrizDiscretizada.length / k); // Calcular el tamaño de cada fold
+
+      let valoresUnicosPorColumna: any = {};
+      for (let columnas = 0; columnas < matrizDiscretizada[0].length - 1; columnas++) {
+        const nombreCampoColumna = 'Columna ' + (columnas + 1);
+        const valoresUnicos = new Set(matrizDiscretizada.map((arr) => arr[columnas]));
+        valoresUnicosPorColumna[nombreCampoColumna] = valoresUnicos.size;
+      }
+
+      let precisionTotal = 0;
+      this.resultadosPrediccion = [];
+
+      // Empezar con la validación cruzada fol validación = folds[i], folds training= folds[<>1]
+      for (let fold = 0; fold < k; fold++) {
+        // Definimos el rango de cada fold
+        const inicioTest = fold * tamanoFold;
+        const finTest = fold === k - 1 ? matrizDiscretizada.length : inicioTest + tamanoFold;
+
+        // Extraemos los datos
+        const datosTrain = [
+          ...matrizDiscretizada.slice(0, inicioTest),
+          ...matrizDiscretizada.slice(finTest),
+        ];
+        const datosTest = matrizDiscretizada.slice(inicioTest, finTest);
+
+        // Conteo de frecuencias sobre train
+        let objetoConteo: any = {};
+        for (let i = 0; i < clases.length; i++) {
+          objetoConteo = {
+            ...objetoConteo,
+            [clases[i]]: { frecuencia: 0 },
+          };
+        }
+
+        const datos = datosTrain.map((arr) =>
+          this.claseObjetivo === 1 ? arr[arr.length - 1] : arr[0],
         );
 
-        // Crear estructura en probabilidades
-        if (!objetoProbabilidades[nombreClase][columna]) {
-          objetoProbabilidades[nombreClase][columna] = {};
+        for (let i = 0; i < datosTrain.length; i++) {
+          objetoConteo[datos[i]]['frecuencia']++;
         }
 
-        valoresUnicos.forEach((valorCategoria: any) => {
-          const conteo = claseInfo[columna][valorCategoria] ?? 0;
-          const probabilidad = (conteo + 1) / (claseInfo.frecuencia + k);
-          objetoProbabilidades[nombreClase][columna][valorCategoria] = probabilidad;
-        });
+        for (let columnas = 0; columnas < datosTrain[0].length - 1; columnas++) {
+          for (let filas = 0; filas < datosTrain.length; filas++) {
+            const nombreCampoColumna = 'Columna ' + (columnas + 1);
+            const nombreCampoCategoria = datosTrain[filas][columnas];
+            const nombreClase =
+              this.claseObjetivo === 1
+                ? datosTrain[filas][datosTrain[filas].length - 1]
+                : datosTrain[filas][0];
+
+            if (!objetoConteo[nombreClase][nombreCampoColumna])
+              objetoConteo[nombreClase][nombreCampoColumna] = {};
+            if (!objetoConteo[nombreClase][nombreCampoColumna][nombreCampoCategoria])
+              objetoConteo[nombreClase][nombreCampoColumna][nombreCampoCategoria] = 0;
+
+            objetoConteo[nombreClase][nombreCampoColumna][nombreCampoCategoria]++;
+          }
+        }
+
+        // Probabilidades con suavizado de Laplace
+        let objetoProbabilidades: any = {};
+        for (let i = 0; i < clases.length; i++) {
+          objetoProbabilidades = {
+            ...objetoProbabilidades,
+            [clases[i]]: {
+              probabilidadFrecuencia: objetoConteo[clases[i]].frecuencia / datosTrain.length,
+            },
+          };
+        }
+
+        for (const [nombreClase, dataClase] of Object.entries(objetoConteo)) {
+          const claseInfo = dataClase as any;
+
+          for (const columna in valoresUnicosPorColumna) {
+            const k_laplace = valoresUnicosPorColumna[columna];
+
+            if (!claseInfo[columna]) claseInfo[columna] = {};
+
+            const valoresUnicos = new Set(
+              datosTrain.map((arr) => arr[parseInt(columna.split(' ')[1]) - 1]),
+            );
+
+            if (!objetoProbabilidades[nombreClase][columna]) {
+              objetoProbabilidades[nombreClase][columna] = {};
+            }
+
+            valoresUnicos.forEach((valorCategoria: any) => {
+              const conteo = claseInfo[columna][valorCategoria] ?? 0;
+              const probabilidad = (conteo + 1) / (claseInfo.frecuencia + k_laplace);
+              objetoProbabilidades[nombreClase][columna][valorCategoria] = probabilidad;
+            });
+          }
+        }
+
+        function predecir(fila: any[]) {
+          let resultados: any = {};
+
+          for (const clase in objetoProbabilidades) {
+            let prob = objetoProbabilidades[clase].probabilidadFrecuencia;
+
+            fila.slice(0, -1).forEach((valor, index) => {
+              const columna = 'Columna ' + (index + 1);
+              const probCondicional = objetoProbabilidades[clase][columna]?.[valor] ?? 1e-6;
+              prob *= probCondicional;
+            });
+
+            resultados[clase] = prob;
+          }
+
+          const clasePredicha = Object.entries(resultados).sort(
+            (a, b) => (b[1] as number) - (a[1] as number),
+          )[0][0];
+
+          return { clasePredicha, resultados };
+        }
+
+        let correctos = 0;
+        for (let i = 0; i < datosTest.length; i++) {
+          const fila = datosTest[i];
+          const claseReal = this.claseObjetivo === 1 ? fila[fila.length - 1] : fila[0];
+          const { clasePredicha } = predecir(fila);
+
+          // ↓ único cambio dentro del loop de test
+          this.resultadosPrediccion.push({
+            instancia: inicioTest + i,
+            claseReal,
+            clasePredicha,
+          });
+
+          if (clasePredicha === claseReal) correctos++;
+        }
+
+        const precisionFold = correctos / datosTest.length;
+        precisionTotal += precisionFold;
+        console.log(`Fold ${fold + 1}/${k} → precisión: ${(precisionFold * 100).toFixed(2)}%`);
       }
+      console.log(`Precisión media (${k}-fold CV): ${((precisionTotal / k) * 100).toFixed(2)}%`);
+      return;
     }
 
-    let resultado: any = {};
-    for (let i = 0; i < clases.length; i++) {
-      resultado = {
-        ...resultado,
-        [clases[i]]: { probabilidad: 0 },
-      };
-    }
+    // Flujo mixto/continuo
+    let rawData: string[][];
+    fileid === 1
+      ? (rawData = this.rawData1.filter((_, index) => index !== 0))
+      : (rawData = this.rawData2.filter((_, index) => index !== 0));
+    // Mezclo las filas igual que en el camino categórico
+    rawData.sort(() => Math.random() - 0.5);
 
-    function predecir(fila: any[]) {
-      let resultados: any = {};
+    const tamanoFold = Math.floor(rawData.length / k);
+    let precisionTotal = 0;
 
-      for (const clase in objetoProbabilidades) {
-        let prob = objetoProbabilidades[clase].probabilidadFrecuencia;
+    for (let fold = 0; fold < k; fold++) {
+      const inicioTest = fold * tamanoFold;
+      const finTest = fold === k - 1 ? rawData.length : inicioTest + tamanoFold;
 
-        fila.slice(0, -1).forEach((valor, index) => {
-          const columna = 'Columna ' + (index + 1);
-          const probCondicional = objetoProbabilidades[clase][columna]?.[valor] ?? 1e-6;
-          prob *= probCondicional;
+      // Por cada iteración separamos en subconjuntos los datos training y validatioln
+      const filasTrain: string[][] = [...rawData.slice(0, inicioTest), ...rawData.slice(finTest)];
+      const filasTest: string[][] = rawData.slice(inicioTest, finTest);
+
+      // obtenerFuncionDensidad ahora recibe solo las filas de train
+      const scoresTrain = this.obtenerFuncionDensidad(fileid, filasTrain);
+
+      let correctos = 0;
+
+      for (let i = 0; i < filasTest.length; i++) {
+        // Paso la fila de test junto con train para que obtenerFuncionDensidad
+        // calcule μ/σ desde train pero evalúe f(x) en el valor de test
+        const filaParaEvaluar: string[][] = [...filasTrain, filasTest[i]];
+        const scoresEvaluacion = this.obtenerFuncionDensidad(1, filaParaEvaluar);
+
+        // El score de la instancia de test es el último elemento del resultado
+        const scoresInstancia = scoresEvaluacion[scoresEvaluacion.length - 1].scores;
+
+        const clasePredicha = Object.entries(scoresInstancia).sort(
+          (a, b) => (b[1] as number) - (a[1] as number),
+        )[0][0];
+
+        const claseReal = filasTest[i][filasTest[i].length - 1];
+        this.resultadosPrediccion.push({
+          instancia: inicioTest + i,
+          claseReal,
+          clasePredicha,
         });
-
-        resultados[clase] = prob;
+        if (clasePredicha === claseReal) correctos++;
       }
 
-      // Elegir la mejor clase
-      const clasePredicha = Object.entries(resultados).sort(
-        (a, b) => (b[1] as number) - (a[1] as number),
-      )[0][0];
-
-      return { clasePredicha, resultados };
+      const precisionFold = correctos / filasTest.length;
+      precisionTotal += precisionFold;
+      console.log(`Fold ${fold + 1}/${k} → precisión: ${(precisionFold * 100).toFixed(2)}%`);
     }
 
-    // Predicción de los datos
-    let correctos = 0;
-    let total = 0;
-    for (let i = limiteSuperiorEntrenamiento; i < matrizDiscretizada.length; i++) {
-      const fila = matrizDiscretizada[i];
-      const claseReal = this.claseObjetivo === 1 ? fila[fila.length - 1] : fila[0];
-      const { clasePredicha, resultados } = predecir(fila);
-      if (clasePredicha === claseReal) correctos++;
-      total++;
-    }
-
-    console.log('Precisión: ', correctos / total);
+    console.log(`Precisión media (${k}-fold CV): ${((precisionTotal / k) * 100).toFixed(2)}%`);
   }
 }

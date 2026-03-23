@@ -20,7 +20,7 @@
       <label> Mismo dataset</label>
     </div>
     <div>
-      <input type="radio" name="tipo_prueba" />
+      <input type="radio" name="tipo_prueba" (change)="setTipoEvaluacion('simple')" />
       <label> Evaluación simple</label>
     </div>
     <div>
@@ -28,8 +28,12 @@
       <input type="number" min="1" max="100" formControlName="porcentajeEntrenamiento" />
     </div>
     <div>
-      <input type="radio" name="tipo_prueba" />
-      <label> Validación cruzada (50%-50%)</label>
+      <input type="radio" name="tipo_prueba" (change)="setTipoEvaluacion('cruzada')" />
+      <label> Validación cruzada K-veces</label>
+    </div>
+    <div>
+      <label> K veces:</label>
+      <input type="number" min="1" max="5" formControlName="kVeces" />
     </div>
     <div>
       <input type="radio" name="dataset" (change)="onDatasetSelected(true)" />
