@@ -26,10 +26,11 @@ interface resultadoDistNorm {
   resultado: number[];
 }
 interface resultadoFuncionDensidad {
-  claseReal: number;
-  clasePredicha: number;
+  instancia: number;
+  scores: {
+    [categoria: string]: number; // Ejemplo salida { "iris-setosa": 1.456, "iris-versicolor": 1.092, "iris-virgnica": 1.20}
+  };
 }
-
 @Component({
   selector: 'app-root',
   imports: [FormsModule, ReactiveFormsModule, CommonModule],
@@ -108,7 +109,7 @@ export class App {
             this.errorMessage1 = ''; // Limpiar mensaje de error
             // console.log('Archivo parseado', this.rawData1);
             // console.log('Matriz discretizada:', this.obtenerMatrizDiscretizada(1)); // <--- Discretización de la matriz
-            console.log('Colum stats:', this.obtenerDistNorm(1));
+            console.log('DEBUG:', this.obtenerFuncionDensidad(1));
           } else if (fileId === 2) {
             this.rawData2 = data;
             this.file2Status = 1; // Archivo cargado correctamente
@@ -309,7 +310,7 @@ export class App {
     return this.obtenerTraspuesta(matrizDiscretizada);
   }
   // =============================================================================
-  // ===============================  DIST NORM  =================================
+  // =====================  DIST NORM + FUNCIÓN DENSIDAD  ========================
   // =============================================================================
   obtenerColumStats(fileid: 1 | 2): resultadoColumStats[] {
     // Seleccionamos el dataset a utilizar
@@ -359,7 +360,14 @@ export class App {
           });
         }
       } else {
-        // Implementar el conteo de frecuencia para las variables discretas
+        // Regresar 0 para que la función distNorm lo detecte y use suavizado de laplace
+        for (let j = 0; j < totalCategorias; j++) {
+          categoriaStats.push({
+            nombre: categorias[j],
+            media: 0,
+            desviacionEstandar: 0,
+          });
+        }
       }
       resultadoColumStats.push({ columna: i, categorias: categoriaStats });
     }
@@ -382,17 +390,55 @@ export class App {
       const valoresColumna: number[] = rawData
         .map((fila) => Number(fila[i]))
         .filter((v) => !isNaN(v));
-      for (const cat of statCol.categorias) {
-        // Calcular PDF de la dist. normal para cada valor de la categoría
-        const distNormResultados = valoresColumna.map((x) =>
-          this.calcularDistNorm(x, cat.media, cat.desviacionEstandar),
-        );
 
-        resultadoDist.push({
-          columna: i,
-          categoria: cat.nombre,
-          resultado: distNormResultados,
-        });
+      const esCategorica = statCol.categorias.every(
+        (cat) => cat.media === 0 && cat.desviacionEstandar === 0,
+      );
+      // Si la variables es categorica realizar suavizado de laplace
+      if (esCategorica) {
+        const valoresUnicos = Array.from(new Set(rawData.map((fila) => fila[i])));
+        const k = valoresUnicos.length;
+        for (const cat of statCol.categorias) {
+          // Contar cuántas veces aparece cada valor dentro de esta categoría
+          let conteoValores: any = {};
+          for (let v = 0; v < valoresUnicos.length; v++) {
+            conteoValores[valoresUnicos[v]] = 0;
+          }
+
+          let frecuenciaClase = 0;
+          for (let f = 0; f < rawData.length; f++) {
+            if (rawData[f][rawData[f].length - 1] === cat.nombre) {
+              conteoValores[rawData[f][i]]++;
+              frecuenciaClase++;
+            }
+          }
+
+          // Por cada registro, buscar qué valor tiene y asignarle su probabilidad
+          const distLaplaceResultados = rawData.map((fila) => {
+            const valorRegistro = fila[i];
+            const conteo = conteoValores[valorRegistro] ?? 0;
+            return (conteo + 1) / (frecuenciaClase + k); // Suavizante
+          });
+
+          resultadoDist.push({
+            columna: i,
+            categoria: cat.nombre,
+            resultado: distLaplaceResultados,
+          });
+        }
+      } else {
+        for (const cat of statCol.categorias) {
+          // Calcular la dist norm para cada valor de la categoría
+          const distNormResultados = valoresColumna.map((x) =>
+            this.calcularDistNorm(x, cat.media, cat.desviacionEstandar),
+          );
+
+          resultadoDist.push({
+            columna: i,
+            categoria: cat.nombre,
+            resultado: distNormResultados,
+          });
+        }
       }
     }
     return resultadoDist;
@@ -405,12 +451,48 @@ export class App {
     return (1 / (desviacion * Math.sqrt(2 * Math.PI))) * Math.exp(exponente);
   }
 
-  // obtenerFuncionDensidad(fileid: 1 | 2): resultadoFuncionDensidad {
-  //   let resultadoDensidad: resultadoFuncionDensidad[] = [];
-  //   resultadoDensidad.push({
-  //     claseReal: 1,
-  //     clasePredicha: 1,
-  //   });
-  //   return resultadoDensidad;
-  // }
+  obtenerFuncionDensidad(fileid: 1 | 2): resultadoFuncionDensidad[] {
+    let rawData: string[][];
+    fileid === 1
+      ? (rawData = this.rawData1.filter((_, index) => index !== 0))
+      : (rawData = this.rawData2.filter((_, index) => index !== 0));
+
+    // Obtener el resultado de la Dist Norm y las categorias de la claseObjetivo
+    const resultadoDistNorm = this.obtenerDistNorm(fileid);
+    const categorias = Array.from(this.obtenerCategorias(fileid));
+    // ***DEBUG console.log("Categorias:", categorias);
+    // Contar cuantes veces aparece categoria en la clase objetivo
+    let conteoCategorias: any = {};
+    for (let i = 0; i < categorias.length; i++) {
+      conteoCategorias[categorias[i]] = 0;
+    }
+    for (let i = 0; i < rawData.length; i++) {
+      const clase = rawData[i][rawData[0].length - 1];
+      conteoCategorias[clase]++;
+    }
+
+    //***DEBUG console.log("Conteo:", conteoCategorias);
+    let resultado: resultadoFuncionDensidad[] = [];
+    for (let i = 0; i < rawData.length; i++) {
+      let scores: any = {};
+
+      for (let j = 0; j < categorias.length; j++) {
+        const cat = categorias[j];
+        const probabilidadPriori = conteoCategorias[cat] / rawData.length;
+
+        // Filtramos en resultadoDistNorm las celdas que correspondan a esta categoría
+        let score = probabilidadPriori;
+        for (let k = 0; k < resultadoDistNorm.length; k++) {
+          if (resultadoDistNorm[k].categoria === cat) {
+            score *= resultadoDistNorm[k].resultado[i];
+          }
+        }
+
+        scores[cat] = score;
+      }
+
+      resultado.push({ instancia: i, scores });
+    }
+    return resultado;
+  }
 }
