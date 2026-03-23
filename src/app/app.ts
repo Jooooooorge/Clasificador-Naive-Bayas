@@ -25,6 +25,10 @@ interface resultadoDistNorm {
   categoria: string;
   resultado: number[];
 }
+interface resultadoFuncionDensidad {
+  claseReal: number;
+  clasePredicha: number;
+}
 
 @Component({
   selector: 'app-root',
@@ -400,4 +404,13 @@ export class App {
 
     return (1 / (desviacion * Math.sqrt(2 * Math.PI))) * Math.exp(exponente);
   }
+
+  // obtenerFuncionDensidad(fileid: 1 | 2): resultadoFuncionDensidad {
+  //   let resultadoDensidad: resultadoFuncionDensidad[] = [];
+  //   resultadoDensidad.push({
+  //     claseReal: 1,
+  //     clasePredicha: 1,
+  //   });
+  //   return resultadoDensidad;
+  // }
 }
