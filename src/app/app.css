@@ -1,51 +1,297 @@
-/* Fuente */
 @import url('https://fonts.googleapis.com/css2?family=Merriweather+Sans:ital,wght@0,300..800;1,300..800&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap');
-/* Reseteo de estilos */
-html,
-body {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 10;
+
+* {
   box-sizing: border-box;
-  font-family: 'Roboto', sans-serif;
-}
-h1,
-h2,
-h3,
-p {
+  font-family: 'Poppins', sans-serif;
   margin: 0;
   padding: 0;
 }
 
-/* Estilos para la app */
+html,
+body {
+  width: 100%;
+  background-color: #f4f6f8;
+  color: #2c2c2c;
+}
+
 .main {
   display: flex;
-  margin: 3rem;
+  margin: 1.5rem auto;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1.5rem;
 }
 
 .container {
   display: flex;
   flex-direction: column;
-  width: fit-content;
-  height: fit-content;
-  text-align: left;
-  gap: 0.2rem;
-  padding: 20px;
+  width: 600px;
+  gap: 0.9rem;
+  padding: 32px 36px;
   background-color: white;
-  border-radius: 8px;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-}
-h1 {
-  text-align: center;
-}
-.success-message {
-  color: #155724;
+  border-radius: 10px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.13);
 }
 
-.error-message {
-  color: #721c24;
+h1 {
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  color: #1a1a1a;
+}
+
+h2 {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #545454;
+  margin-top: 0.6rem;
+  border-bottom: 2px solid #545454;
+  padding-bottom: 0.5rem;
+  width: 100%;
+}
+
+h3 {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #aaa;
+}
+
+p {
+  font-size: 0.82rem;
+  color: #777;
+  line-height: 1.5;
+  text-align: center;
+}
+
+div {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+label {
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: #555;
+  white-space: nowrap;
+}
+
+input[type='number'] {
+  font-size: 0.82rem;
+  width: 80px;
+  padding: 5px 10px;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  outline: none;
+  color: #2c2c2c;
+  background-color: #fafafa;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+input[type='number']:focus {
+  border-color: #aaa;
+  background-color: #fff;
+}
+
+/* Input file mejorado */
+input[type='file'] {
+  font-size: 0.78rem;
+  color: #555;
+  padding: 0;
+  cursor: pointer;
+}
+
+input[type='file']::file-selector-button {
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 5px 14px;
+  margin-right: 12px;
+  background-color: #000000;
+  color: #ffffff;
+  border: 1px solid #ddd;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+input[type='file']::file-selector-button:hover {
+  background-color: #545454;
+}
+
+input[type='radio'] {
+  accent-color: #000000;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+button {
+  font-size: 1rem;
+  font-weight: 500;
+  padding: 9px 22px;
+  margin-top: 0.2rem;
+  background-color: #000000;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  align-self: flex-end;
+  letter-spacing: 0.02em;
+  transition: background-color 0.2s;
+}
+
+button:hover {
+  background-color: #444;
+}
+
+.success-message p {
+  font-size: 0.78rem;
+  color: #2d6a1f;
+  text-align: left;
+}
+
+.error-message p {
+  font-size: 0.78rem;
+  color: #9b2c2c;
+  text-align: left;
+}
+
+/* Tarjetas resumen */
+.metric-label {
+  font-size: 0.68rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #aaa;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.metric-value {
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: #2c2c2c;
+  text-align: center;
+}
+
+.metric-card {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 16px;
+  background-color: #f9f9f9;
+  border: 1px solid #eee;
+  border-radius: 6px;
+}
+
+/* Ejes de la matriz */
+.axis-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #bbb;
+  display: block;
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+/* Tabla */
+table {
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  width: 100%;
+}
+
+th, td {
+  padding: 7px 12px;
+  text-align: center;
+  border: 1px solid #eeeeee;
+}
+
+th {
+  background-color: #fafafa;
+  font-weight: 500;
+  font-size: 0.75rem;
+  color: #666;
+}
+
+td:first-child {
+  font-weight: 500;
+  color: #444;
+  text-align: left;
+  background-color: #fafafa;
+  white-space: nowrap;
+}
+
+.cell-tp {
+  background-color: #d4edda;
+  color: #1e5e30;
+  font-weight: 600;
+}
+
+.cell-err {
+  background-color: #f8d7da;
+  color: #842029;
+}
+
+.cell-total {
+  background-color: #f4f4f4;
+  color: #777;
+  font-weight: 500;
+}
+
+/* Tarjetas resumen */
+.resumen-cards {
+  align-items: stretch;
+}
+
+.resumen-cards .metric-card {
+  flex: 1;
+  justify-content: center;
+}
+
+/* Layout de la matriz con ejes */
+.matriz-wrapper {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.eje-y {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.eje-y .axis-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  margin-bottom: 0;
+}
+
+.matriz-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.input-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+  background-color: #f0f0f0;
 }
