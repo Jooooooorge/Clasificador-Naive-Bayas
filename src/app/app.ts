@@ -46,7 +46,7 @@ export class App {
   Intervalos: number = 0;
   claseObjetivo: number = 0; // 0 para la primera columna, 1 para la ultima columna
   archivoExterno: boolean = false; // Variable para controlar si se cargó un archivo externo o no
-  tipoEvaluación: string = '';
+  tipoEvaluacion: string = '';
   // Dataset original sin procesar, se asigna al cargar el archivo
   rawData1: string[][] = [];
   rawData2: string[][] = [];
@@ -79,9 +79,20 @@ export class App {
       this.loadFile(file, fileId);
     }
   }
+
   setTipoEvaluacion(tipo: string) {
-    this.tipoEvaluación = tipo;
-    console.log('Tipo de evaluación', this.tipoEvaluación);
+    this.tipoEvaluacion = tipo;
+    console.log('Tipo de evaluación', this.tipoEvaluacion);
+
+    if (tipo === 'simple') {
+      this.formulario.get('kVeces')?.setValue('');
+      this.formulario.get('kVeces')?.disable();
+      this.formulario.get('porcentajeEntrenamiento')?.enable();
+    } else if (tipo === 'cruzada') {
+      this.formulario.get('porcentajeEntrenamiento')?.setValue('');
+      this.formulario.get('porcentajeEntrenamiento')?.disable();
+      this.formulario.get('kVeces')?.enable();
+    }
   }
   // Función para procesar el archivo CSV, mapearlo, validar su formato y vacíos
   loadFile(file: File, fileId: 1 | 2) {
@@ -155,15 +166,19 @@ export class App {
       'Archivo externo:',
       this.archivoExterno,
       'Tipo Evaluacion:',
-      this.tipoEvaluación,
+      this.tipoEvaluacion,
     );
 
-    if (this.tipoEvaluación === 'simple') {
+    if (this.tipoEvaluacion === 'simple') {
       console.log('Entro a simple');
-      this.realizarEntrenamientoSimple(fileid);
-    } else if (this.tipoEvaluación === 'cruzada') {
+      if (this.file1Status === 1 || this.file2Status === 1) {
+        this.realizarEntrenamientoSimple(fileid);
+      }
+    } else if (this.tipoEvaluacion === 'cruzada') {
       console.log('Entro a kfold');
-      this.realizarEntrenamientoKFold(fileid);
+      if (this.file1Status === 1 || this.file2Status === 1) {
+        this.realizarEntrenamientoKFold(fileid);
+      }
     }
 
     console.log('Resultados', this.resultadosPrediccion);
@@ -245,6 +260,7 @@ export class App {
   }
   onDatasetSelected(bol: boolean) {
     this.archivoExterno = bol;
+    this.file2Status = 0;
     // ***DEBUG console.log('Checkbox cambiado, valor actual:', this.archivoExterno);
   }
 
@@ -980,5 +996,47 @@ export class App {
     }
 
     console.log(`Precisión media (${k}-fold CV): ${((precisionTotal / k) * 100).toFixed(2)}%`);
+  }
+
+  obtenerMatrizConfusion(): {
+    categorias: string[];
+    matriz: number[][];
+    totalesFila: number[];
+    totalesColumna: number[];
+    metricas: { categoria: string; precision: number; recall: number; f1: number }[];
+    exactitudGlobal: number;
+  } {
+    const categorias = Array.from(
+      new Set(this.resultadosPrediccion.flatMap((r) => [r.claseReal, r.clasePredicha]))
+    ).sort();
+
+    const n = categorias.length;
+    const matriz: number[][] = Array.from({ length: n }, () => Array(n).fill(0));
+
+    for (const r of this.resultadosPrediccion) {
+      const i = categorias.indexOf(r.claseReal);
+      const j = categorias.indexOf(r.clasePredicha);
+      matriz[i][j]++;
+    }
+
+    const totalesFila = matriz.map((fila) => fila.reduce((a, b) => a + b, 0));
+    const totalesColumna = categorias.map((_, j) =>
+      matriz.reduce((sum, fila) => sum + fila[j], 0)
+    );
+
+    const metricas = categorias.map((cat, i) => {
+      const tp = matriz[i][i];
+      const fp = matriz.reduce((sum, fila, fi) => sum + (fi !== i ? fila[i] : 0), 0);
+      const fn = matriz[i].reduce((sum, val, ji) => sum + (ji !== i ? val : 0), 0);
+      const precision = tp + fp > 0 ? tp / (tp + fp) : 0;
+      const recall = tp + fn > 0 ? tp / (tp + fn) : 0;
+      const f1 = precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0;
+      return { categoria: cat, precision, recall, f1 };
+    });
+
+    const correctos = categorias.reduce((sum, _, i) => sum + matriz[i][i], 0);
+    const exactitudGlobal = correctos / this.resultadosPrediccion.length;
+
+    return { categorias, matriz, totalesFila, totalesColumna, metricas, exactitudGlobal };
   }
 }
