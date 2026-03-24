@@ -61,6 +61,8 @@ export class App {
   // Nueva variable para el error general
   errorFormulario: string = '';
 
+  datasetSeleccionado: boolean = false;
+
   private fb = inject(FormBuilder);
   
   formulario = this.fb.group({    //es para limitar los valores de los inputs
@@ -169,9 +171,21 @@ export class App {
       return;
     }
 
+    // Validar que se haya seleccionado tipo de dataset
+    if (!this.datasetSeleccionado) {
+      this.errorFormulario = 'Selecciona una opción de dataset: mismo dataset o archivo externo.';
+      return;
+    }
+
     // Validar que se haya seleccionado tipo de evaluación
     if (!this.tipoEvaluacion) {
       this.errorFormulario = 'Selecciona un tipo de evaluación.';
+      return;
+    }
+
+    // Validar que validación cruzada no se use con archivo externo
+    if (this.tipoEvaluacion === 'cruzada' && this.archivoExterno) {
+      this.errorFormulario = 'La validación cruzada no es compatible con un archivo externo. Usa evaluación simple.';
       return;
     }
 
@@ -204,6 +218,26 @@ export class App {
     if (this.archivoExterno && this.file2Status !== 1) {
       this.errorFormulario = 'Debes cargar el archivo de pruebas externo.';
       return;
+    }
+
+    // Validar compatibilidad de columnas entre archivo 1 y archivo externo
+    if (this.archivoExterno && this.file2Status === 1) {
+      const cols1 = this.rawData1[0]?.length ?? 0;
+      const cols2 = this.rawData2[0]?.length ?? 0;
+      if (cols1 !== cols2) {
+        this.errorFormulario = `Los archivos no son compatibles: el dataset tiene ${cols1} columnas y el archivo externo tiene ${cols2}.`;
+        return;
+      }
+    }
+
+     // Advertir si dataset es categórico puro y el intervalo es 0
+    if (intervalo === 0) {
+      const rawData = this.rawData1.slice(1);
+      const tieneSoloCategoricas = rawData[0].every((val) => isNaN(Number(val)));
+      if (tieneSoloCategoricas) {
+        this.errorFormulario = 'El dataset parece ser categórico. Usa un intervalo mayor a 0 para discretizar.';
+        return;
+      }
     }
 
     // Validar si se va a realizar el calculo con variables categorias o mixtas/continuas
@@ -304,7 +338,9 @@ export class App {
   }
   onDatasetSelected(bol: boolean) {
     this.archivoExterno = bol;
+    this.datasetSeleccionado = true;
     this.file2Status = 0;
+    this.errorFormulario = '';
     // ***DEBUG console.log('Checkbox cambiado, valor actual:', this.archivoExterno);
   }
 
