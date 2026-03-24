@@ -58,13 +58,17 @@ export class App {
   // Variables para almacenar mensajes de error específicos para cada archivo
   errorMessage1: string = '';
   errorMessage2: string = '';
+  // Nueva variable para el error general
+  errorFormulario: string = '';
 
   private fb = inject(FormBuilder);
-  formulario = this.fb.group({
-    porcentajeEntrenamiento: ['', [Validators.required]],
-    intervaloDiscretizacion: ['', [Validators.required]],
-    kVeces: ['', [Validators.required]],
+  
+  formulario = this.fb.group({    //es para limitar los valores de los inputs
+    porcentajeEntrenamiento: ['', [Validators.required, Validators.min(50), Validators.max(90)]],
+    intervaloDiscretizacion: ['', [Validators.required, Validators.min(0), Validators.max(10)]],  //preguntarle a los plebes
+    kVeces: ['', [Validators.required, Validators.min(2), Validators.max(10)]],
   });
+
 
   // =============================================================================
   //  =====================  VALIDACIÓN Y CARGA DE DATASETS ======================
@@ -155,30 +159,70 @@ export class App {
   }
 
   calcular() {
+    this.errorFormulario = '';
+
+    //VALIDACIONES GENERALES DEL FORM
+
+    // Validar que se haya cargado el archivo 1
+    if (this.file1Status !== 1) {
+      this.errorFormulario = 'Debes cargar un dataset antes de continuar.';
+      return;
+    }
+
+    // Validar que se haya seleccionado tipo de evaluación
+    if (!this.tipoEvaluacion) {
+      this.errorFormulario = 'Selecciona un tipo de evaluación.';
+      return;
+    }
+
+    // Validar campos según tipo de evaluación
+    if (this.tipoEvaluacion === 'simple') {
+      const pct = parseFloat(this.formulario.get('porcentajeEntrenamiento')?.value || '');
+      if (isNaN(pct) || pct < 50 || pct > 90) {
+        this.errorFormulario = 'El porcentaje de entrenamiento debe estar entre 50 y 90.';
+        return;
+      }
+    }
+
+    if (this.tipoEvaluacion === 'cruzada') {
+      const k = parseInt(this.formulario.get('kVeces')?.value || '');
+      if (isNaN(k) || k < 2 || k > 10) {
+        this.errorFormulario = 'K veces debe estar entre 2 y 10.';
+        return;
+      }
+    }
+
+    // Validar intervalo de discretización
+    const intervaloRaw = this.formulario.get('intervaloDiscretizacion')?.value || '';
+    const intervalo = parseInt(intervaloRaw);
+    if (intervaloRaw === '' || isNaN(intervalo) || intervalo < 0 || intervalo > 10) {
+      this.errorFormulario = 'El intervalo de discretización debe estar entre 0 y 10.';
+      return;
+    }
+
+    // Validar archivo externo si fue seleccionado
+    if (this.archivoExterno && this.file2Status !== 1) {
+      this.errorFormulario = 'Debes cargar el archivo de pruebas externo.';
+      return;
+    }
+
     // Validar si se va a realizar el calculo con variables categorias o mixtas/continuas
     const intervaloDiscretizacion = this.formulario.value.intervaloDiscretizacion;
-    const modoCategórico = intervaloDiscretizacion && intervaloDiscretizacion !== '0';
+    const modoCategorico = intervaloDiscretizacion && intervaloDiscretizacion !== '0';
     const fileid: 1 | 2 = this.archivoExterno ? 2 : 1;
 
     console.log(
-      'Categorico:',
-      modoCategórico,
-      'Archivo externo:',
-      this.archivoExterno,
-      'Tipo Evaluacion:',
-      this.tipoEvaluacion,
+      'Categorico:', modoCategorico,
+      'Archivo externo:', this.archivoExterno,
+      'Tipo Evaluacion:', this.tipoEvaluacion,
     );
 
     if (this.tipoEvaluacion === 'simple') {
       console.log('Entro a simple');
-      if (this.file1Status === 1 || this.file2Status === 1) {
-        this.realizarEntrenamientoSimple(fileid);
-      }
+      this.realizarEntrenamientoSimple(fileid);
     } else if (this.tipoEvaluacion === 'cruzada') {
       console.log('Entro a kfold');
-      if (this.file1Status === 1 || this.file2Status === 1) {
-        this.realizarEntrenamientoKFold(fileid);
-      }
+      this.realizarEntrenamientoKFold(fileid);
     }
 
     console.log('Resultados', this.resultadosPrediccion);
@@ -580,13 +624,13 @@ export class App {
     const intervaloDiscretizacion = this.formulario.value.intervaloDiscretizacion;
     const porcentajeEntrenamiento = this.formulario.value.porcentajeEntrenamiento;
 
-    const modoCategórico = intervaloDiscretizacion && intervaloDiscretizacion !== '0';
+    const modoCategorico = intervaloDiscretizacion && intervaloDiscretizacion !== '0';
     if (!porcentajeEntrenamiento) {
       console.error('El porcentaje de entrenamiento no se encuentra definido');
       return;
     }
     // Flujo categorico
-    if (modoCategórico) {
+    if (modoCategorico) {
       const matrizDiscretizada = this.obtenerMatrizDiscretizada(fileid);
 
       if (!matrizDiscretizada) {
@@ -787,10 +831,10 @@ export class App {
     }
 
     const k = parseInt(kVeces);
-    const modoCategórico = intervaloDiscretizacion && intervaloDiscretizacion !== '0'; // Validar si los datos son categoricos o mixtos
+    const modoCategorico = intervaloDiscretizacion && intervaloDiscretizacion !== '0'; // Validar si los datos son categoricos o mixtos
 
     // Flujo categorico
-    if (modoCategórico) {
+    if (modoCategorico) {
       //Obtenemos la matriz discretizada
       const matrizDiscretizada = this.obtenerMatrizDiscretizada(fileid);
 

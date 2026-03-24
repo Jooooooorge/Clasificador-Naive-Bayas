@@ -54,11 +54,15 @@
 
     <div>
       <label>Intervalo de discretización</label>
-      <input type="number" min="2" max="8" formControlName="intervaloDiscretizacion" />
+      <input type="number" min="0" max="10" formControlName="intervaloDiscretizacion" />
     </div>
 
     <button (click)="calcular()">Procesar todo</button>
     
+    <div *ngIf="errorFormulario" class="error-message">
+      <p>{{ errorFormulario }}</p>
+    </div>
+
     <div
       *ngIf="file1Status === 2 || (file2Status === 2 && archivoExterno === true)"
       class="error-message"
