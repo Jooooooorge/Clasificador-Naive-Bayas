@@ -35,7 +35,7 @@
     </div>
     <div>
       <label> K veces:</label>
-      <input type="number" min="1" max="5" formControlName="kVeces"
+      <input type="number" min="2" max="10" formControlName="kVeces"
       [class.input-disabled]="tipoEvaluacion === 'simple'" />
     </div>
     <div>
@@ -54,11 +54,15 @@
 
     <div>
       <label>Intervalo de discretización</label>
-      <input type="number" min="2" max="8" formControlName="intervaloDiscretizacion" />
+      <input type="number" min="0" max="10" formControlName="intervaloDiscretizacion" />
+    </div>
+
+    <div *ngIf="errorFormulario" class="error-message">
+      <p>{{ errorFormulario }}</p>
     </div>
 
     <button (click)="calcular()">Procesar todo</button>
-    
+
     <div
       *ngIf="file1Status === 2 || (file2Status === 2 && archivoExterno === true)"
       class="error-message"
