@@ -54,7 +54,7 @@
 
     <div>
       <label>Intervalo de discretización</label>
-      <input type="number" min="0" max="10" formControlName="intervaloDiscretizacion" />
+      <input type="number" min="0" max="8" formControlName="intervaloDiscretizacion" />
     </div>
 
     <div *ngIf="errorFormulario" class="error-message">
@@ -79,7 +79,7 @@
     <!-- Tarjetas resumen -->
     <div class="resumen-cards">
       <div class="metric-card">
-        <span class="metric-label">Exactitud global</span>
+        <span class="metric-label">Acurrancy</span>
         <span class="metric-value">{{ (obtenerMatrizConfusion().exactitudGlobal * 100).toFixed(2) }}%</span>
       </div>
       <div class="metric-card">

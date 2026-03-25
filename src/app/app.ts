@@ -67,7 +67,7 @@ export class App {
   
   formulario = this.fb.group({    //es para limitar los valores de los inputs
     porcentajeEntrenamiento: ['', [Validators.required, Validators.min(50), Validators.max(90)]],
-    intervaloDiscretizacion: ['', [Validators.required, Validators.min(0), Validators.max(10)]],  //preguntarle a los plebes
+    intervaloDiscretizacion: ['', [Validators.required, Validators.min(2), Validators.max(8)]],  
     kVeces: ['', [Validators.required, Validators.min(2), Validators.max(10)]],
   });
 
@@ -207,10 +207,10 @@ export class App {
     }
 
     // Validar intervalo de discretización
-    const intervaloRaw = this.formulario.get('intervaloDiscretizacion')?.value || '';
-    const intervalo = parseInt(intervaloRaw);
-    if (intervaloRaw === '' || isNaN(intervalo) || intervalo < 0 || intervalo > 10) {
-      this.errorFormulario = 'El intervalo de discretización debe estar entre 0 y 10.';
+    const intervaloRaw = this.formulario.get('intervaloDiscretizacion')?.value ?? '';
+    const intervalo = intervaloRaw === '' || intervaloRaw === null ? 0 : parseInt(intervaloRaw);
+    if (intervalo !== 0 && (isNaN(intervalo) || intervalo < 2 || intervalo > 8)) {
+      this.errorFormulario = 'El intervalo de discretización debe ser 0 (sin discretizar) o entre 2 y 8.';
       return;
     }
 
