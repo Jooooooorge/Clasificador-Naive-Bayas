@@ -88,7 +88,7 @@ export class App {
 
   setTipoEvaluacion(tipo: string) {
     this.tipoEvaluacion = tipo;
-    console.log('Tipo de evaluación', this.tipoEvaluacion);
+    // console.log('Tipo de evaluación', this.tipoEvaluacion);
 
     if (tipo === 'simple') {
       this.formulario.get('kVeces')?.setValue('');
@@ -265,7 +265,7 @@ export class App {
       this.realizarEntrenamientoKFold(fileid);
     }
 
-    console.log('Resultados', this.resultadosPrediccion);
+    // console.log('Resultados', this.resultadosPrediccion);
   }
 
   validateFile(file: any, originalFile: File, fileId: 1 | 2): boolean {
@@ -362,6 +362,7 @@ export class App {
         ? (rawData = this.rawData1.filter((_, index) => index !== 0))
         : (rawData = this.rawData2.filter((_, index) => index !== 0));
     }
+
     return new Set(rawData.map((d) => (this.claseObjetivo === 1 ? d[d.length - 1] : d[0])));
   }
 
@@ -407,7 +408,7 @@ export class App {
   obtenerMatrizDiscretizada(fileid: 1 | 2) {
     // La verdad no estoy muy seguro de si se tenga que hacer así, pero bueno, será una buena base, aún tengo mis dudas
     const intervaloDiscretizacion = this.formulario.value.intervaloDiscretizacion;
-    console.log('Entro a generar la matriz discretizada con fileid:', fileid);
+    // console.log('Entro a generar la matriz discretizada con fileid:', fileid);
 
     if (!intervaloDiscretizacion) {
       console.error('El intervalo de discretización no se encuentra definido');
@@ -473,16 +474,18 @@ export class App {
     let resultadoColumStats: resultadoColumStats[] = [];
 
     // Obtener las categorias unicas de la clase objetivo
-    const categorias = Array.from(this.obtenerCategorias(fileid));
+    const categorias = Array.from(this.obtenerCategorias(fileid, rawData));
     const totalCategorias = categorias.length; // Usar para las variables no continuas
-    let media: number = 0; // Usar para guardar las medias de cada variable continua
-    let desviacionEstandar: number = 0; // Usar para guardar las desviaciones estandar de cada variable continua
-    let distNorm: number = 0;
+    const claseObjetivoPos = this.claseObjetivo === 1 ? rawData[0].length - 1 : 0;
+
     // Verificar que la columna sea continua, si es así calcular media y desviacion estandar, sino contar la frecuencia de cada categoria
-    for (let i = 0; i < rawData[0].length - 1; i++) {
+    for (let i = 0; i < rawData[0].length; i++) {
+      if (i === claseObjetivoPos) continue;
+
       let columna: any[] = rawData.map((d) =>
         !isNaN(Number(d[i])) && d[i].trim() !== '' ? Number(d[i]) : d[i],
       );
+
       const categoriaStats: resultadoColumStats['categorias'] = [];
 
       //Ahora que la columna ya esta mapeada, vamos a calcular la media y desviacion por cada categoria de la clase objetivo
@@ -490,7 +493,7 @@ export class App {
         // Iterar por cada categoria para realizar los calculos de cada una
         for (let j = 0; j < totalCategorias; j++) {
           let columnaCategoria = columna.filter((_, index) => {
-            return rawData[index][rawData[0].length - 1] === categorias[j];
+            return rawData[index][claseObjetivoPos] === categorias[j];
           }) as number[];
 
           // Media
@@ -503,7 +506,6 @@ export class App {
               columnaCategoria.length,
           );
 
-          // DEBUG
           // Almacenar los resultados en la matriz resultadoDistNormal
           categoriaStats.push({
             nombre: categorias[j],
@@ -538,15 +540,11 @@ export class App {
     }
     let resultadoDist: resultadoDistNorm[] = [];
     const columStats = this.obtenerColumStats(fileid, rawData, false);
+    const claseObjetivoPos = this.claseObjetivo === 1 ? rawData[0].length - 1 : 0;
 
     for (const statCol of columStats) {
       const i = statCol.columna; // Guardada para devolver el valor en resultadoDistNorm
       // ***DEBUG console.log('Statcol', statCol);
-
-      const valoresColumna: number[] = rawData
-        .map((fila) => Number(fila[i]))
-        .filter((v) => !isNaN(v));
-
       const esCategorica = statCol.categorias.every(
         (cat) => cat.media === 0 && cat.desviacionEstandar === 0,
       );
@@ -563,7 +561,7 @@ export class App {
 
           let frecuenciaClase = 0;
           for (let f = 0; f < rawData.length; f++) {
-            if (rawData[f][rawData[f].length - 1] === cat.nombre) {
+            if (rawData[f][claseObjetivoPos] === cat.nombre) {
               conteoValores[rawData[f][i]]++;
               frecuenciaClase++;
             }
@@ -623,6 +621,8 @@ export class App {
     // Obtener el resultado de la Dist Norm y las categorias de la claseObjetivo
     const resultadoDistNorm = this.obtenerDistNorm(fileid, rawData);
     const categorias = Array.from(this.obtenerCategorias(fileid, rawData));
+    const claseObjetivoPos = this.claseObjetivo === 1 ? rawData[0].length - 1 : 0;
+
     // ***DEBUG console.log("Categorias:", categorias);
     // Contar cuantes veces aparece categoria en la clase objetivo
     let conteoCategorias: any = {};
@@ -630,7 +630,7 @@ export class App {
       conteoCategorias[categorias[i]] = 0;
     }
     for (let i = 0; i < rawData.length; i++) {
-      const clase = rawData[i][rawData[0].length - 1];
+      const clase = rawData[i][claseObjetivoPos];
       conteoCategorias[clase]++;
     }
 
@@ -667,7 +667,6 @@ export class App {
     // En todos los ciclos anidados iteré por columnas porque me parece más intuitivo y me confunde menos
     const intervaloDiscretizacion = this.formulario.value.intervaloDiscretizacion;
     const porcentajeEntrenamiento = this.formulario.value.porcentajeEntrenamiento;
-
     const modoCategorico = intervaloDiscretizacion && intervaloDiscretizacion !== '0';
     if (!porcentajeEntrenamiento) {
       console.error('El porcentaje de entrenamiento no se encuentra definido');
@@ -831,6 +830,7 @@ export class App {
       const limiteSuperiorEntrenamiento = Math.floor(
         rawData.length * (parseFloat(porcentajeEntrenamiento) / 100),
       );
+      const claseObjetivoPos = this.claseObjetivo === 1 ? rawData[0].length - 1 : 0;
 
       const filasTrain: string[][] = rawData.slice(0, limiteSuperiorEntrenamiento);
       const filasTest: string[][] = rawData.slice(limiteSuperiorEntrenamiento);
@@ -845,7 +845,7 @@ export class App {
         const clasePredicha = Object.entries(scoresInstancia).sort(
           (a, b) => (b[1] as number) - (a[1] as number),
         )[0][0];
-        const claseReal = filasTest[i][filasTest[i].length - 1];
+        const claseReal = filasTest[i][claseObjetivoPos];
 
         this.resultadosPrediccion.push({
           instancia: limiteSuperiorEntrenamiento + i,
@@ -1043,6 +1043,7 @@ export class App {
 
     const tamanoFold = Math.floor(rawData.length / k);
     let precisionTotal = 0;
+    const claseObjetivoPos = this.claseObjetivo === 1 ? rawData[0].length - 1 : 0;
 
     for (let fold = 0; fold < k; fold++) {
       const inicioTest = fold * tamanoFold;
@@ -1051,9 +1052,6 @@ export class App {
       // Por cada iteración separamos en subconjuntos los datos training y validatioln
       const filasTrain: string[][] = [...rawData.slice(0, inicioTest), ...rawData.slice(finTest)];
       const filasTest: string[][] = rawData.slice(inicioTest, finTest);
-
-      // obtenerFuncionDensidad ahora recibe solo las filas de train
-      const scoresTrain = this.obtenerFuncionDensidad(fileid, filasTrain);
 
       let correctos = 0;
 
@@ -1070,7 +1068,7 @@ export class App {
           (a, b) => (b[1] as number) - (a[1] as number),
         )[0][0];
 
-        const claseReal = filasTest[i][filasTest[i].length - 1];
+        const claseReal = filasTest[i][claseObjetivoPos];
         this.resultadosPrediccion.push({
           instancia: inicioTest + i,
           claseReal,

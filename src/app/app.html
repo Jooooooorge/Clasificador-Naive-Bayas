@@ -26,8 +26,13 @@
     </div>
     <div>
       <label> Porcentaje de entrenamiento</label>
-      <input type="number" min="50" max="90" formControlName="porcentajeEntrenamiento"
-      [class.input-disabled]="tipoEvaluacion === 'cruzada'" />
+      <input
+        type="number"
+        min="50"
+        max="90"
+        formControlName="porcentajeEntrenamiento"
+        [class.input-disabled]="tipoEvaluacion === 'cruzada'"
+      />
     </div>
     <div>
       <input type="radio" name="tipo_prueba" (change)="setTipoEvaluacion('cruzada')" />
@@ -35,8 +40,13 @@
     </div>
     <div>
       <label> K veces:</label>
-      <input type="number" min="2" max="10" formControlName="kVeces"
-      [class.input-disabled]="tipoEvaluacion === 'simple'" />
+      <input
+        type="number"
+        min="2"
+        max="10"
+        formControlName="kVeces"
+        [class.input-disabled]="tipoEvaluacion === 'simple'"
+      />
     </div>
     <div>
       <input type="radio" name="dataset" (change)="onDatasetSelected(true)" />
@@ -69,7 +79,6 @@
     >
       <p>No se puede evaluar, datasets con errores</p>
     </div>
-    
   </form>
 
   <!-- ********* MATRIZ DE CONFUSION **************** -->
@@ -79,8 +88,10 @@
     <!-- Tarjetas resumen -->
     <div class="resumen-cards">
       <div class="metric-card">
-        <span class="metric-label">Acurrancy</span>
-        <span class="metric-value">{{ (obtenerMatrizConfusion().exactitudGlobal * 100).toFixed(2) }}%</span>
+        <span class="metric-label">Accuracy</span>
+        <span class="metric-value"
+          >{{ (obtenerMatrizConfusion().exactitudGlobal * 100).toFixed(2) }}%</span
+        >
       </div>
       <div class="metric-card">
         <span class="metric-label">Instancias evaluadas</span>
@@ -88,13 +99,14 @@
       </div>
       <div class="metric-card">
         <span class="metric-label">Correctas</span>
-        <span class="metric-value">{{ (obtenerMatrizConfusion().exactitudGlobal * resultadosPrediccion.length).toFixed(0) }}</span>
+        <span class="metric-value">{{
+          (obtenerMatrizConfusion().exactitudGlobal * resultadosPrediccion.length).toFixed(0)
+        }}</span>
       </div>
     </div>
 
     <!-- Matriz -->
     <div class="matriz-wrapper">
-
       <!-- Etiqueta eje Y (Real) -->
       <div class="eje-y">
         <span class="axis-label">Real</span>
@@ -119,12 +131,16 @@
                 *ngFor="let celda of fila; let j = index"
                 [class.cell-tp]="i === j"
                 [class.cell-err]="i !== j && celda > 0"
-              >{{ celda }}</td>
+              >
+                {{ celda }}
+              </td>
               <td class="cell-total">{{ obtenerMatrizConfusion().totalesFila[i] }}</td>
             </tr>
             <tr>
               <td>Total predicho</td>
-              <td class="cell-total" *ngFor="let total of obtenerMatrizConfusion().totalesColumna">{{ total }}</td>
+              <td class="cell-total" *ngFor="let total of obtenerMatrizConfusion().totalesColumna">
+                {{ total }}
+              </td>
               <td class="cell-total">{{ resultadosPrediccion.length }}</td>
             </tr>
           </tbody>
@@ -153,5 +169,4 @@
       </tbody>
     </table>
   </div>
-
 </main>
