@@ -273,6 +273,10 @@ export class App {
       this.validateFormat(file, originalFile, fileId) &&
       this.validateTargetClass(file, fileId)
     ) {
+      // Si es el archivo externo y ya existe el dataset principal, validar compatibilidad
+      if (fileId === 2 && this.rawData1.length > 0) {
+        return this.validateCompatibilidad(file);
+      }
       return true;
     }
     // ***DEBUG console.log('Archivo invalido');
@@ -310,13 +314,23 @@ export class App {
   }
   validateFormat(file: any, originalFile: File, fileId: 1 | 2): boolean {
     const nombre = originalFile.name || '';
-    // ***DEBUG console.log('nombre', nombre);
+
     if (nombre.endsWith('.csv') || nombre.endsWith('.data')) {
-      // ***DEBUG console.log('Archivo con formato valido');
-      this.setErrorMessage('Formato invalido', fileId);
+      // Validar delimitador solo si el formato es correcto
+      if (file.length > 1) {
+        const filaTexto = file[1][0];
+        if (typeof filaTexto === 'string' && filaTexto.includes(';')) {
+          this.setErrorMessage(
+            'Archivo mal formateado: delimitador incorrecto (";")',
+            fileId
+          );
+          return false;
+        }
+      }
       return true;
     }
-    // ***DEBUG console.log('Archivo con formato invalido');
+
+    this.setErrorMessage('El archivo debe ser .csv o .data', fileId);
     return false;
   }
   validateVacios(file: any, fileId: 1 | 2): boolean {
@@ -333,6 +347,66 @@ export class App {
         }
       }
     }
+    return true;
+  }
+  validateCompatibilidad(file2: string[][]): boolean {
+    const data1 = this.rawData1;
+
+    if (file2[1].length === 1) {
+      this.setErrorMessage(
+        'Archivo mal formateado: delimitador incorrecto (posiblemente ";" en lugar de ",")',
+        2
+      );
+      return false;
+    }
+
+    // Validar que ambos archivos tengan el mismo número de columnas
+    if (data1[0].length !== file2[0].length) {
+      this.setErrorMessage(
+        `Columnas incompatibles: el dataset tiene ${data1[0].length} columnas y el archivo externo tiene ${file2[0].length}.`,
+        2
+      );
+      return false;
+    }
+
+    // Validar que cada columna tenga el mismo tipo de dato (numérico o categórico)
+    const filaRef1 = data1[1]; // Primera fila de datos del dataset principal
+    const filaRef2 = file2[1]; // Primera fila de datos del archivo externo
+
+    for (let i = 0; i < filaRef1.length; i++) {
+      const esNumerico1 = !isNaN(Number(filaRef1[i]));
+      const esNumerico2 = !isNaN(Number(filaRef2[i]));
+
+      if (esNumerico1 !== esNumerico2) {
+        this.setErrorMessage(
+          `Tipos incompatibles en la columna ${i + 1}: uno es numérico y el otro es categórico.`,
+          2
+        );
+        return false;
+      }
+    }
+
+    // Validar que la clase objetivo tenga las mismas categorías en ambos archivos
+    const posClase = this.claseObjetivo === 1 ? data1[0].length - 1 : 0;
+
+    const categoriasData1 = new Set(
+      data1.slice(1).map(fila => fila[posClase])
+    );
+    const categoriasData2 = new Set(
+      file2.slice(1).map(fila => fila[posClase])
+    );
+
+    // Verificar que todas las categorías del archivo externo existan en el dataset principal
+    for (const cat of categoriasData2) {
+      if (!categoriasData1.has(cat)) {
+        this.setErrorMessage(
+          `La clase "${cat}" del archivo externo no existe en el dataset principal.`,
+          2
+        );
+        return false;
+      }
+    }
+
     return true;
   }
   setErrorMessage(msg: string, fileId: 1 | 2) {
@@ -1299,7 +1373,10 @@ export class App {
           (a, b) => (b[1] as number) - (a[1] as number),
         )[0][0];
 
-        const claseReal = filasTest[i][filasTest[i].length - 1];
+        // esto fue lo que cambio jorge para que agarrara la clase real correcta 
+        const claseReal = this.claseObjetivo === 1 
+        ? filasTest[i][filasTest[i].length - 1] 
+        : filasTest[i][0];
         resultados.push({ instancia: i, claseReal, clasePredicha });
         if (clasePredicha === claseReal) correctos++;
       }
