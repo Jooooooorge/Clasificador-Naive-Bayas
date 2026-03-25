@@ -2,6 +2,8 @@ import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import Papa from 'papaparse';
+import { dividirEstratificado } from './estratificacion-aleatoria';
+
 interface matrizConfusion {
   ID: number;
   ValorReal: string;
@@ -681,14 +683,37 @@ export class App {
         return;
       }
 
-      // Mezclo las filas de la matriz, lo hago porque en veces el dataset viene ordenado y salen frecuencias cero
-      matrizDiscretizada.sort(() => Math.random() - 0.5);
-
-      const clases = Array.from(this.obtenerCategorias(1));
-      const limiteSuperiorEntrenamiento = Math.floor(
-        matrizDiscretizada.length * (parseFloat(porcentajeEntrenamiento) / 100),
+      // Aplicamos la división estratificada en lugar del sort aleatorio simple
+      // Esto garantiza que cada clase quede representada en la misma proporción en train y test
+      const { train: datosTrain, test: datosTest } = dividirEstratificado(
+        matrizDiscretizada,
+        parseFloat(porcentajeEntrenamiento),
+        this.claseObjetivo
       );
 
+      // Ver cuantas filas quedaron en cada conjunto
+      console.log('Total dataset:', matrizDiscretizada.length);
+      console.log('Total train:', datosTrain.length);
+      console.log('Total test:', datosTest.length);
+
+      // Ver cuantas instancias de cada clase quedaron en train
+      const conteoClasesTrain: any = {};
+      for (const fila of datosTrain) {
+        const clase = this.claseObjetivo === 1 ? fila[fila.length - 1] : fila[0];
+        conteoClasesTrain[clase] = (conteoClasesTrain[clase] ?? 0) + 1;
+      }
+      console.log('Clases en train:', conteoClasesTrain);
+
+      // Ver cuantas instancias de cada clase quedaron en test
+      const conteoClasesTest: any = {};
+      for (const fila of datosTest) {
+        const clase = this.claseObjetivo === 1 ? fila[fila.length - 1] : fila[0];
+        conteoClasesTest[clase] = (conteoClasesTest[clase] ?? 0) + 1;
+      }
+      console.log('Clases en test:', conteoClasesTest);
+
+      const clases = Array.from(this.obtenerCategorias(1));
+      
       let objetoConteo: any = {};
       for (let i = 0; i < clases.length; i++) {
         objetoConteo = {
@@ -697,24 +722,28 @@ export class App {
         };
       }
 
-      let datos = matrizDiscretizada.map((arr) =>
-        this.claseObjetivo === 1 ? arr[arr.length - 1] : arr[0],
-      );
+      // ya no se necesita esto
+      // let datos = matrizDiscretizada.map((arr) =>
+      //   this.claseObjetivo === 1 ? arr[arr.length - 1] : arr[0],
+      // );
 
-      for (let i = 0; i < limiteSuperiorEntrenamiento; i++) {
-        const variableClaseObjetivo = datos[i];
+      // Cuenta la frecuencia de cada clase en el conjunto de entrenamiento
+      for (let i = 0; i < datosTrain.length; i++) {
+        const variableClaseObjetivo = this.claseObjetivo === 1
+        ? datosTrain[i][datosTrain[i].length - 1]
+        : datosTrain[i][0];
         objetoConteo[variableClaseObjetivo]['frecuencia']++;
       }
 
       // Realizar el conteo!!!
-      for (let columnas = 0; columnas < matrizDiscretizada[0].length - 1; columnas++) {
-        for (let filas = 0; filas < limiteSuperiorEntrenamiento; filas++) {
+      for (let columnas = 0; columnas < datosTrain[0].length - 1; columnas++) {
+        for (let filas = 0; filas < datosTrain.length; filas++) {
           const nombreCampoColumna = 'Columna ' + (columnas + 1);
-          const nombreCampoCategoria = matrizDiscretizada[filas][columnas];
+          const nombreCampoCategoria = datosTrain[filas][columnas];
           const nombreClase =
             this.claseObjetivo === 1
-              ? matrizDiscretizada[filas][matrizDiscretizada[filas].length - 1]
-              : matrizDiscretizada[filas][0];
+              ? datosTrain[filas][datosTrain[filas].length - 1]
+              : datosTrain[filas][0];
 
           if (!objetoConteo[nombreClase][nombreCampoColumna])
             objetoConteo[nombreClase][nombreCampoColumna] = {};
@@ -726,16 +755,16 @@ export class App {
       }
 
       let valoresUnicosPorColumna: any = {};
-      for (let columnas = 0; columnas < matrizDiscretizada[0].length - 1; columnas++) {
+      for (let columnas = 0; columnas < datosTrain[0].length - 1; columnas++) {
         const nombreCampoColumna = 'Columna ' + (columnas + 1);
-        const valoresUnicos = new Set(matrizDiscretizada.map((arr) => arr[columnas]));
+        const valoresUnicos = new Set(datosTrain.map((arr) => arr[columnas]));
         valoresUnicosPorColumna[nombreCampoColumna] = valoresUnicos.size;
       }
 
       let objetoProbabilidades: any = {};
       for (let i = 0; i < clases.length; i++) {
         objetoProbabilidades[clases[i]] = {
-          probabilidadFrecuencia: objetoConteo[clases[i]].frecuencia / limiteSuperiorEntrenamiento,
+          probabilidadFrecuencia: objetoConteo[clases[i]].frecuencia / datosTrain.length,
         };
       }
 
@@ -753,8 +782,7 @@ export class App {
 
           // Obtener todos los valores posibles de esa columna
           const valoresUnicos = new Set(
-            matrizDiscretizada
-              .slice(0, limiteSuperiorEntrenamiento)
+            datosTrain
               .map((arr) => arr[parseInt(columna.split(' ')[1]) - 1]),
           );
 
@@ -771,13 +799,13 @@ export class App {
         }
       }
 
-      let resultado: any = {};
-      for (let i = 0; i < clases.length; i++) {
-        resultado = {
-          ...resultado,
-          [clases[i]]: { probabilidad: 0 },
-        };
-      }
+      // let resultado: any = {};
+      // for (let i = 0; i < clases.length; i++) {
+      //   resultado = {
+      //     ...resultado,
+      //     [clases[i]]: { probabilidad: 0 },
+      //   };
+      // }
 
       function predecir(fila: any[]) {
         let resultados: any = {};
@@ -805,8 +833,8 @@ export class App {
       // Predicción de los datos
       let correctos = 0;
       let total = 0;
-      for (let i = limiteSuperiorEntrenamiento; i < matrizDiscretizada.length; i++) {
-        const fila = matrizDiscretizada[i];
+      for (let i = 0; i < datosTest.length; i++) {
+        const fila = datosTest[i];
         const claseReal = this.claseObjetivo === 1 ? fila[fila.length - 1] : fila[0];
         const { clasePredicha, resultados } = predecir(fila);
         this.resultadosPrediccion.push({ instancia: i, claseReal, clasePredicha });
@@ -814,7 +842,7 @@ export class App {
         total++;
       }
 
-      console.log('Precisión: ', correctos / total);
+      console.log('Precisión: ', correctos / datosTest.length);
     } else {
       // ###################################
       //      Camino mixto/continuo
@@ -824,16 +852,33 @@ export class App {
         ? (rawData = this.rawData1.filter((_, index) => index !== 0))
         : (rawData = this.rawData2.filter((_, index) => index !== 0));
 
-      // Mezclo las filas igual que en el camino categórico
-      rawData.sort(() => Math.random() - 0.5);
-
-      const limiteSuperiorEntrenamiento = Math.floor(
-        rawData.length * (parseFloat(porcentajeEntrenamiento) / 100),
+      // Aplicamos la división estratificada en lugar del sort aleatorio simple
+      // Esto garantiza que cada clase quede representada en la misma proporción en train y test
+      const { train: filasTrain, test: filasTest } = dividirEstratificado(
+        rawData,
+        parseFloat(porcentajeEntrenamiento),
+        this.claseObjetivo
       );
       const claseObjetivoPos = this.claseObjetivo === 1 ? rawData[0].length - 1 : 0;
 
-      const filasTrain: string[][] = rawData.slice(0, limiteSuperiorEntrenamiento);
-      const filasTest: string[][] = rawData.slice(limiteSuperiorEntrenamiento);
+      // Verificacion estratificacion camino continuo
+      console.log('Total dataset:', rawData.length);
+      console.log('Total train:', filasTrain.length);
+      console.log('Total test:', filasTest.length);
+
+      const conteoClasesTrain: any = {};
+      for (const fila of filasTrain) {
+        const clase = this.claseObjetivo === 1 ? fila[fila.length - 1] : fila[0];
+        conteoClasesTrain[clase] = (conteoClasesTrain[clase] ?? 0) + 1;
+      }
+      console.log('Clases en train:', conteoClasesTrain);
+
+      const conteoClasesTest: any = {};
+      for (const fila of filasTest) {
+        const clase = this.claseObjetivo === 1 ? fila[fila.length - 1] : fila[0];
+        conteoClasesTest[clase] = (conteoClasesTest[clase] ?? 0) + 1;
+      }
+      console.log('Clases en test:', conteoClasesTest);
 
       let correctos = 0;
 
@@ -848,7 +893,7 @@ export class App {
         const claseReal = filasTest[i][claseObjetivoPos];
 
         this.resultadosPrediccion.push({
-          instancia: limiteSuperiorEntrenamiento + i,
+          instancia: filasTrain.length + i,
           claseReal,
           clasePredicha,
         });
