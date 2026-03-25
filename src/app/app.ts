@@ -813,7 +813,9 @@ export class App {
 
       console.log('Precisión: ', correctos / total);
     } else {
-      // Camino mixto/continuo
+      // ###################################
+      //      Camino mixto/continuo
+      // ###################################
       let rawData: string[][];
       fileid === 1
         ? (rawData = this.rawData1.filter((_, index) => index !== 0))
