@@ -68,7 +68,7 @@ export class App {
   formulario = this.fb.group({
     //es para limitar los valores de los inputs
     porcentajeEntrenamiento: ['', [Validators.required, Validators.min(50), Validators.max(90)]],
-    intervaloDiscretizacion: ['', [Validators.required, Validators.min(2), Validators.max(8)]],  
+    intervaloDiscretizacion: ['', [Validators.required, Validators.min(2), Validators.max(8)]],
     kVeces: ['', [Validators.required, Validators.min(2), Validators.max(10)]],
   });
 
@@ -211,7 +211,8 @@ export class App {
     const intervaloRaw = this.formulario.get('intervaloDiscretizacion')?.value ?? '';
     const intervalo = intervaloRaw === '' || intervaloRaw === null ? 0 : parseInt(intervaloRaw);
     if (intervalo !== 0 && (isNaN(intervalo) || intervalo < 2 || intervalo > 8)) {
-      this.errorFormulario = 'El intervalo de discretización debe ser 0 (sin discretizar) o entre 2 y 8.';
+      this.errorFormulario =
+        'El intervalo de discretización debe ser 0 (sin discretizar) o entre 2 y 8.';
       return;
     }
 
@@ -361,12 +362,7 @@ export class App {
         ? (rawData = this.rawData1.filter((_, index) => index !== 0))
         : (rawData = this.rawData2.filter((_, index) => index !== 0));
     }
-    fileid === 1 ? (rawData = this.rawData1) : (rawData = this.rawData2);
-    return new Set(
-      rawData
-        .map((d) => (this.claseObjetivo === 1 ? d[d.length - 1] : d[0]))
-        .filter((_, index) => index !== 0),
-    );
+    return new Set(rawData.map((d) => (this.claseObjetivo === 1 ? d[d.length - 1] : d[0])));
   }
 
   obtenerValorDiscretizado(
@@ -459,11 +455,15 @@ export class App {
   // =============================================================================
   // =====================  DIST NORM + FUNCIÓN DENSIDAD  ========================
   // =============================================================================
-  obtenerColumStats(fileid: 1 | 2, filas: string[][]): resultadoColumStats[] {
+  obtenerColumStats(
+    fileid: 1 | 2,
+    filas: string[][],
+    tieneCabecera: boolean = false,
+  ): resultadoColumStats[] {
     // Seleccionamos el dataset a utilizar
     let rawData: string[][];
     if (filas) {
-      rawData = filas;
+      rawData = tieneCabecera ? filas.filter((_, index) => index !== 0) : filas;
     } else {
       fileid === 1
         ? (rawData = this.rawData1.filter((_, index) => index !== 0))
@@ -480,17 +480,17 @@ export class App {
     let distNorm: number = 0;
     // Verificar que la columna sea continua, si es así calcular media y desviacion estandar, sino contar la frecuencia de cada categoria
     for (let i = 0; i < rawData[0].length - 1; i++) {
-      let columna: any[] = rawData
-        .map((d) => (Number(d[i]) ? Number(d[i]) : d[i]))
-        .filter((_, index) => index !== 0);
+      let columna: any[] = rawData.map((d) =>
+        !isNaN(Number(d[i])) && d[i].trim() !== '' ? Number(d[i]) : d[i],
+      );
       const categoriaStats: resultadoColumStats['categorias'] = [];
 
       //Ahora que la columna ya esta mapeada, vamos a calcular la media y desviacion por cada categoria de la clase objetivo
-      if (columna.every((elemento) => Number(elemento))) {
+      if (columna.every((elemento) => typeof elemento === 'number' && !isNaN(elemento))) {
         // Iterar por cada categoria para realizar los calculos de cada una
         for (let j = 0; j < totalCategorias; j++) {
           let columnaCategoria = columna.filter((_, index) => {
-            return rawData[index + 1][rawData[0].length - 1] === categorias[j];
+            return rawData[index][rawData[0].length - 1] === categorias[j];
           }) as number[];
 
           // Media
@@ -537,11 +537,12 @@ export class App {
         : (rawData = this.rawData2.filter((_, index) => index !== 0));
     }
     let resultadoDist: resultadoDistNorm[] = [];
-    const columStats = this.obtenerColumStats(fileid, rawData);
+    const columStats = this.obtenerColumStats(fileid, rawData, false);
 
     for (const statCol of columStats) {
       const i = statCol.columna; // Guardada para devolver el valor en resultadoDistNorm
       // ***DEBUG console.log('Statcol', statCol);
+
       const valoresColumna: number[] = rawData
         .map((fila) => Number(fila[i]))
         .filter((v) => !isNaN(v));
@@ -584,9 +585,11 @@ export class App {
       } else {
         for (const cat of statCol.categorias) {
           // Calcular la dist norm para cada valor de la categoría
-          const distNormResultados = valoresColumna.map((x) =>
-            this.calcularDistNorm(x, cat.media, cat.desviacionEstandar),
-          );
+          const distNormResultados = rawData.map((fila) => {
+            const x = Number(fila[i]);
+            if (isNaN(x)) return 0;
+            return this.calcularDistNorm(x, cat.media, cat.desviacionEstandar);
+          });
 
           resultadoDist.push({
             columna: i,
@@ -596,6 +599,7 @@ export class App {
         }
       }
     }
+
     return resultadoDist;
   }
   // f(x) = (1 / (σ√2π)) * e^(-(x-μ)²/2σ²)
@@ -617,8 +621,8 @@ export class App {
         : (rawData = this.rawData2.filter((_, index) => index !== 0));
     }
     // Obtener el resultado de la Dist Norm y las categorias de la claseObjetivo
-    const resultadoDistNorm = this.obtenerDistNorm(fileid);
-    const categorias = Array.from(this.obtenerCategorias(fileid));
+    const resultadoDistNorm = this.obtenerDistNorm(fileid, rawData);
+    const categorias = Array.from(this.obtenerCategorias(fileid, rawData));
     // ***DEBUG console.log("Categorias:", categorias);
     // Contar cuantes veces aparece categoria en la clase objetivo
     let conteoCategorias: any = {};
@@ -837,13 +841,10 @@ export class App {
         // Mismo patrón que kFold: train fijo + fila de test al final
         const filaParaEvaluar: string[][] = [...filasTrain, filasTest[i]];
         const scoresEvaluacion = this.obtenerFuncionDensidad(fileid, filaParaEvaluar);
-
         const scoresInstancia = scoresEvaluacion[scoresEvaluacion.length - 1].scores;
-
         const clasePredicha = Object.entries(scoresInstancia).sort(
           (a, b) => (b[1] as number) - (a[1] as number),
         )[0][0];
-
         const claseReal = filasTest[i][filasTest[i].length - 1];
 
         this.resultadosPrediccion.push({
@@ -854,7 +855,6 @@ export class App {
 
         if (clasePredicha === claseReal) correctos++;
       }
-
       console.log('Precisión: ', correctos / filasTest.length);
     }
   }
