@@ -82,6 +82,7 @@ export class App {
     const target = event.target as HTMLInputElement;
     if (target.files && target.files.length > 0) {
       const file = target.files[0];
+      this.resultadosPrediccion = []; // limpiar resultados anteriores
       // ***DEBUG console.log(`Archivo ${fileId} cargado en memoria:`, file.name);
       // Pasamos el archivo directamente en lugar de usar una variable global
       this.loadFile(file, fileId);
@@ -149,8 +150,10 @@ export class App {
         } else {
           if (fileId === 1) {
             this.file1Status = 2; // Archivo con error
+            this.resultadosPrediccion = []; // limpiar resultados anteriores
           } else {
             this.file2Status = 2; // Archivo con error
+            this.resultadosPrediccion = []; // limpiar resultados anteriores
           }
           return;
         }
@@ -355,6 +358,10 @@ export class App {
         'Archivo mal formateado: delimitador incorrecto (posiblemente ";" en lugar de ",")',
         2,
       );
+      //Limpia de datos
+      this.rawData2 = [];
+      this.file2Status = 2;
+      this.resultadosPrediccion = [];
       return false;
     }
 
@@ -364,6 +371,10 @@ export class App {
         `Columnas incompatibles: el dataset tiene ${data1[0].length} columnas y el archivo externo tiene ${file2[0].length}.`,
         2,
       );
+      //Limpia de datos
+      this.rawData2 = [];
+      this.file2Status = 2;
+      this.resultadosPrediccion = [];
       return false;
     }
 
@@ -380,6 +391,10 @@ export class App {
           `Tipos incompatibles en la columna ${i + 1}: uno es numérico y el otro es categórico.`,
           2,
         );
+        //Limpia de datos
+        this.rawData2 = [];
+        this.file2Status = 2;
+        this.resultadosPrediccion = [];
         return false;
       }
     }
@@ -397,6 +412,10 @@ export class App {
           `La clase "${cat}" del archivo externo no existe en el dataset principal.`,
           2,
         );
+        //Limpia de datos
+        this.rawData2 = [];
+        this.file2Status = 2;
+        this.resultadosPrediccion = [];
         return false;
       }
     }
