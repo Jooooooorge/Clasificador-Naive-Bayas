@@ -1173,7 +1173,6 @@ export class App {
         const valoresUnicos = new Set(matrizTrain.map((arr) => arr[columnas]));
         valoresUnicosPorColumna[nombreCampoColumna] = valoresUnicos.size;
       }
-      console.log('Valores unicos por columna', valoresUnicosPorColumna);
       let objetoProbabilidades: any = {};
       for (let i = 0; i < clases.length; i++) {
         objetoProbabilidades = {
