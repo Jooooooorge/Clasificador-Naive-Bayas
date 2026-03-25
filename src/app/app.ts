@@ -64,13 +64,13 @@ export class App {
   datasetSeleccionado: boolean = false;
 
   private fb = inject(FormBuilder);
-  
-  formulario = this.fb.group({    //es para limitar los valores de los inputs
+
+  formulario = this.fb.group({
+    //es para limitar los valores de los inputs
     porcentajeEntrenamiento: ['', [Validators.required, Validators.min(50), Validators.max(90)]],
-    intervaloDiscretizacion: ['', [Validators.required, Validators.min(0), Validators.max(10)]],  //preguntarle a los plebes
+    intervaloDiscretizacion: ['', [Validators.required, Validators.min(0), Validators.max(10)]], //preguntarle a los plebes
     kVeces: ['', [Validators.required, Validators.min(2), Validators.max(10)]],
   });
-
 
   // =============================================================================
   //  =====================  VALIDACIÓN Y CARGA DE DATASETS ======================
@@ -185,7 +185,8 @@ export class App {
 
     // Validar que validación cruzada no se use con archivo externo
     if (this.tipoEvaluacion === 'cruzada' && this.archivoExterno) {
-      this.errorFormulario = 'La validación cruzada no es compatible con un archivo externo. Usa evaluación simple.';
+      this.errorFormulario =
+        'La validación cruzada no es compatible con un archivo externo. Usa evaluación simple.';
       return;
     }
 
@@ -230,12 +231,13 @@ export class App {
       }
     }
 
-     // Advertir si dataset es categórico puro y el intervalo es 0
+    // Advertir si dataset es categórico puro y el intervalo es 0
     if (intervalo === 0) {
       const rawData = this.rawData1.slice(1);
       const tieneSoloCategoricas = rawData[0].every((val) => isNaN(Number(val)));
       if (tieneSoloCategoricas) {
-        this.errorFormulario = 'El dataset parece ser categórico. Usa un intervalo mayor a 0 para discretizar.';
+        this.errorFormulario =
+          'El dataset parece ser categórico. Usa un intervalo mayor a 0 para discretizar.';
         return;
       }
     }
@@ -246,9 +248,12 @@ export class App {
     const fileid: 1 | 2 = this.archivoExterno ? 2 : 1;
 
     console.log(
-      'Categorico:', modoCategorico,
-      'Archivo externo:', this.archivoExterno,
-      'Tipo Evaluacion:', this.tipoEvaluacion,
+      'Categorico:',
+      modoCategorico,
+      'Archivo externo:',
+      this.archivoExterno,
+      'Tipo Evaluacion:',
+      this.tipoEvaluacion,
     );
 
     if (this.tipoEvaluacion === 'simple') {
@@ -276,14 +281,7 @@ export class App {
   }
   validateTargetClass(file: any, fileId: 1 | 2): boolean {
     // Validar que exista un clase categorica en la primera o ultima columna de una fila
-    // Como siempre hay cabecera, los datos se encuentran a partir de la fila 1
-
-    if (file[1][0] && file[1][0].trim() !== '' && isNaN(Number(file[1][0]))) {
-      // console.log('Clase encontrada:', file[1][0]);
-      // ***DEBUG console.log('Si existe una clase objetivo');
-      this.claseObjetivo = 0; // Si la clase objetivo se encuentra en la primera columna, asignamos el valor 0 a la variable global
-      return true;
-    }
+    // Si la ultima columna es categorica regresa 1 de una
     if (
       file[1][file[0].length - 1] &&
       file[1][file[0].length - 1].trim() !== '' &&
@@ -291,7 +289,13 @@ export class App {
     ) {
       // console.log('Clase encontrada:', file[1][file[0].length - 1]);
       // ***DEBUG console.log('Si existe una clase objetivo');
+      console.log('Clase objetivo', file[1]);
       this.claseObjetivo = 1; // Si la clase objetivo se encuentra en la ultima columna, asignamos el valor 1 a la variable global
+      return true;
+    } else if (file[1][0] && file[1][0].trim() !== '' && isNaN(Number(file[1][0]))) {
+      // console.log('Clase encontrada:', file[1][0]);
+      // ***DEBUG console.log('Si existe una clase objetivo');
+      this.claseObjetivo = 0; // Si la clase objetivo se encuentra en la primera columna, asignamos el valor 0 a la variable global
       return true;
     }
     // Mensaje de error
@@ -809,6 +813,7 @@ export class App {
 
       console.log('Precisión: ', correctos / total);
     } else {
+      // Camino mixto/continuo
       let rawData: string[][];
       fileid === 1
         ? (rawData = this.rawData1.filter((_, index) => index !== 0))
@@ -902,6 +907,8 @@ export class App {
         const finTest = fold === k - 1 ? matrizDiscretizada.length : inicioTest + tamanoFold;
 
         // Extraemos los datos
+        // Aqui debería de ir la llamada a la función de selecciónAleatoria.....
+        // Pues aqui se separan los datos
         const datosTrain = [
           ...matrizDiscretizada.slice(0, inicioTest),
           ...matrizDiscretizada.slice(finTest),
@@ -1006,7 +1013,6 @@ export class App {
           const claseReal = this.claseObjetivo === 1 ? fila[fila.length - 1] : fila[0];
           const { clasePredicha } = predecir(fila);
 
-          // ↓ único cambio dentro del loop de test
           this.resultadosPrediccion.push({
             instancia: inicioTest + i,
             claseReal,
@@ -1023,8 +1029,9 @@ export class App {
       console.log(`Precisión media (${k}-fold CV): ${((precisionTotal / k) * 100).toFixed(2)}%`);
       return;
     }
-
-    // Flujo mixto/continuo
+    // ##############################
+    //      Flujo mixto/continuo
+    // ##############################
     let rawData: string[][];
     fileid === 1
       ? (rawData = this.rawData1.filter((_, index) => index !== 0))
@@ -1050,9 +1057,9 @@ export class App {
 
       for (let i = 0; i < filasTest.length; i++) {
         // Paso la fila de test junto con train para que obtenerFuncionDensidad
-        // calcule μ/σ desde train pero evalúe f(x) en el valor de test
+        // calcule desde train pero evalúe f(x) en el valor de test
         const filaParaEvaluar: string[][] = [...filasTrain, filasTest[i]];
-        const scoresEvaluacion = this.obtenerFuncionDensidad(1, filaParaEvaluar);
+        const scoresEvaluacion = this.obtenerFuncionDensidad(fileid, filaParaEvaluar);
 
         // El score de la instancia de test es el último elemento del resultado
         const scoresInstancia = scoresEvaluacion[scoresEvaluacion.length - 1].scores;
@@ -1087,7 +1094,7 @@ export class App {
     exactitudGlobal: number;
   } {
     const categorias = Array.from(
-      new Set(this.resultadosPrediccion.flatMap((r) => [r.claseReal, r.clasePredicha]))
+      new Set(this.resultadosPrediccion.flatMap((r) => [r.claseReal, r.clasePredicha])),
     ).sort();
 
     const n = categorias.length;
@@ -1100,9 +1107,7 @@ export class App {
     }
 
     const totalesFila = matriz.map((fila) => fila.reduce((a, b) => a + b, 0));
-    const totalesColumna = categorias.map((_, j) =>
-      matriz.reduce((sum, fila) => sum + fila[j], 0)
-    );
+    const totalesColumna = categorias.map((_, j) => matriz.reduce((sum, fila) => sum + fila[j], 0));
 
     const metricas = categorias.map((cat, i) => {
       const tp = matriz[i][i];
