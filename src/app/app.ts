@@ -92,7 +92,7 @@ export class App {
     this.tipoEvaluacion = tipo;
     // console.log('Tipo de evaluación', this.tipoEvaluacion);
 
-    if (tipo === 'simple') {
+    if (tipo === 'simple' && this.archivoExterno === false) {
       this.formulario.get('kVeces')?.setValue('');
       this.formulario.get('kVeces')?.disable();
       this.formulario.get('porcentajeEntrenamiento')?.enable();
@@ -193,7 +193,8 @@ export class App {
     }
 
     // Validar campos según tipo de evaluación
-    if (this.tipoEvaluacion === 'simple') {
+    // Agregue que cuando exista un archivo externo obvie esta validación, pues no necesitamos un % con archivos externos <------- JORGE
+    if (this.tipoEvaluacion === 'simple' && this.archivoExterno === false) {
       const pct = parseFloat(this.formulario.get('porcentajeEntrenamiento')?.value || '');
       if (isNaN(pct) || pct < 50 || pct > 90) {
         this.errorFormulario = 'El porcentaje de entrenamiento debe estar entre 50 y 90.';
@@ -320,10 +321,7 @@ export class App {
       if (file.length > 1) {
         const filaTexto = file[1][0];
         if (typeof filaTexto === 'string' && filaTexto.includes(';')) {
-          this.setErrorMessage(
-            'Archivo mal formateado: delimitador incorrecto (";")',
-            fileId
-          );
+          this.setErrorMessage('Archivo mal formateado: delimitador incorrecto (";")', fileId);
           return false;
         }
       }
@@ -355,7 +353,7 @@ export class App {
     if (file2[1].length === 1) {
       this.setErrorMessage(
         'Archivo mal formateado: delimitador incorrecto (posiblemente ";" en lugar de ",")',
-        2
+        2,
       );
       return false;
     }
@@ -364,7 +362,7 @@ export class App {
     if (data1[0].length !== file2[0].length) {
       this.setErrorMessage(
         `Columnas incompatibles: el dataset tiene ${data1[0].length} columnas y el archivo externo tiene ${file2[0].length}.`,
-        2
+        2,
       );
       return false;
     }
@@ -380,7 +378,7 @@ export class App {
       if (esNumerico1 !== esNumerico2) {
         this.setErrorMessage(
           `Tipos incompatibles en la columna ${i + 1}: uno es numérico y el otro es categórico.`,
-          2
+          2,
         );
         return false;
       }
@@ -389,19 +387,15 @@ export class App {
     // Validar que la clase objetivo tenga las mismas categorías en ambos archivos
     const posClase = this.claseObjetivo === 1 ? data1[0].length - 1 : 0;
 
-    const categoriasData1 = new Set(
-      data1.slice(1).map(fila => fila[posClase])
-    );
-    const categoriasData2 = new Set(
-      file2.slice(1).map(fila => fila[posClase])
-    );
+    const categoriasData1 = new Set(data1.slice(1).map((fila) => fila[posClase]));
+    const categoriasData2 = new Set(file2.slice(1).map((fila) => fila[posClase]));
 
     // Verificar que todas las categorías del archivo externo existan en el dataset principal
     for (const cat of categoriasData2) {
       if (!categoriasData1.has(cat)) {
         this.setErrorMessage(
           `La clase "${cat}" del archivo externo no existe en el dataset principal.`,
-          2
+          2,
         );
         return false;
       }
@@ -415,6 +409,10 @@ export class App {
   }
   onDatasetSelected(bol: boolean) {
     this.archivoExterno = bol;
+    // Agregue que se limpie el valor del porcentaje al seleccionar un archivo externo <------- JORGE
+    if (this.archivoExterno === true) {
+      this.formulario.get('porcentajeEntrenamiento')?.setValue('');
+    }
     this.datasetSeleccionado = true;
     this.file2Status = 0;
     this.errorFormulario = '';
@@ -758,7 +756,7 @@ export class App {
       const { train: datosTrain, test: datosTest } = dividirEstratificado(
         matrizDiscretizada,
         parseFloat(porcentajeEntrenamiento),
-        this.claseObjetivo
+        this.claseObjetivo,
       );
 
       // Ver cuantas filas quedaron en cada conjunto
@@ -783,7 +781,7 @@ export class App {
       console.log('Clases en test:', conteoClasesTest);
 
       const clases = Array.from(this.obtenerCategorias(1));
-      
+
       let objetoConteo: any = {};
       for (let i = 0; i < clases.length; i++) {
         objetoConteo = {
@@ -799,9 +797,8 @@ export class App {
 
       // Cuenta la frecuencia de cada clase en el conjunto de entrenamiento
       for (let i = 0; i < datosTrain.length; i++) {
-        const variableClaseObjetivo = this.claseObjetivo === 1
-        ? datosTrain[i][datosTrain[i].length - 1]
-        : datosTrain[i][0];
+        const variableClaseObjetivo =
+          this.claseObjetivo === 1 ? datosTrain[i][datosTrain[i].length - 1] : datosTrain[i][0];
         objetoConteo[variableClaseObjetivo]['frecuencia']++;
       }
 
@@ -852,8 +849,7 @@ export class App {
 
           // Obtener todos los valores posibles de esa columna
           const valoresUnicos = new Set(
-            datosTrain
-              .map((arr) => arr[parseInt(columna.split(' ')[1]) - 1]),
+            datosTrain.map((arr) => arr[parseInt(columna.split(' ')[1]) - 1]),
           );
 
           // Crear estructura en probabilidades
@@ -927,7 +923,7 @@ export class App {
       const { train: filasTrain, test: filasTest } = dividirEstratificado(
         rawData,
         parseFloat(porcentajeEntrenamiento),
-        this.claseObjetivo
+        this.claseObjetivo,
       );
       const claseObjetivoPos = this.claseObjetivo === 1 ? rawData[0].length - 1 : 0;
 
@@ -1369,14 +1365,14 @@ export class App {
         const scoresEvaluacion = this.obtenerFuncionDensidad(1, filaParaEvaluar);
         const scoresInstancia = scoresEvaluacion[scoresEvaluacion.length - 1].scores;
 
+        // Comparar cual es el resultado más alto
         const clasePredicha = Object.entries(scoresInstancia).sort(
           (a, b) => (b[1] as number) - (a[1] as number),
         )[0][0];
 
-        // esto fue lo que cambio jorge para que agarrara la clase real correcta 
-        const claseReal = this.claseObjetivo === 1 
-        ? filasTest[i][filasTest[i].length - 1] 
-        : filasTest[i][0];
+        // esto fue lo que cambio jorge para que agarrara la clase real correcta
+        const claseReal =
+          this.claseObjetivo === 1 ? filasTest[i][filasTest[i].length - 1] : filasTest[i][0];
         resultados.push({ instancia: i, claseReal, clasePredicha });
         if (clasePredicha === claseReal) correctos++;
       }
