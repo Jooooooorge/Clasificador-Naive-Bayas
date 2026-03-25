@@ -834,7 +834,6 @@ export class App {
       let correctos = 0;
 
       for (let i = 0; i < filasTest.length; i++) {
-        // Mismo patrón que kFold: train fijo + fila de test al final
         const filaParaEvaluar: string[][] = [...filasTrain, filasTest[i]];
         const scoresEvaluacion = this.obtenerFuncionDensidad(fileid, filaParaEvaluar);
         const scoresInstancia = scoresEvaluacion[scoresEvaluacion.length - 1].scores;
@@ -1125,18 +1124,19 @@ export class App {
 
     // Flujo categorico
     if (esCategorico) {
+      // La misma implementación de entrenamiento simple
       // Se disretizan amnbos datasets
       const matrizTrain = this.obtenerMatrizDiscretizada(1);
       const matrizTest = this.obtenerMatrizDiscretizada(2);
 
       if (!matrizTrain || !matrizTest) {
-        console.error('Matrices discretizadas no disponibles');
+        console.error('Matrices discretizadas no se encuentran definidas');
         return;
       }
 
+      // Los dos datos tienen los mismos metadatos, así que capturamos las categorias una vez
       const clases = Array.from(this.obtenerCategorias(1));
 
-      // Conteo sobre train completo
       let objetoConteo: any = {};
       for (let i = 0; i < clases.length; i++) {
         objetoConteo = { ...objetoConteo, [clases[i]]: { frecuencia: 0 } };
@@ -1145,6 +1145,7 @@ export class App {
       const datos = matrizTrain.map((arr) =>
         this.claseObjetivo === 1 ? arr[arr.length - 1] : arr[0],
       );
+
       for (let i = 0; i < matrizTrain.length; i++) {
         objetoConteo[datos[i]]['frecuencia']++;
       }
@@ -1167,12 +1168,15 @@ export class App {
         }
       }
 
+      // Obtener todos los valores posibles de esa columna
       let valoresUnicosPorColumna: any = {};
       for (let columnas = 0; columnas < matrizTrain[0].length - 1; columnas++) {
         const nombreCampoColumna = 'Columna ' + (columnas + 1);
         const valoresUnicos = new Set(matrizTrain.map((arr) => arr[columnas]));
         valoresUnicosPorColumna[nombreCampoColumna] = valoresUnicos.size;
       }
+
+      // Crear estructura en probabilidades
       let objetoProbabilidades: any = {};
       for (let i = 0; i < clases.length; i++) {
         objetoProbabilidades = {
@@ -1183,6 +1187,7 @@ export class App {
         };
       }
 
+      // Realizar el conteo !!!
       for (const [nombreClase, dataClase] of Object.entries(objetoConteo)) {
         const claseInfo = dataClase as any;
         for (const columna in valoresUnicosPorColumna) {
@@ -1222,7 +1227,7 @@ export class App {
         return { clasePredicha, resultados };
       }
 
-      // Predecir sobre rawData2 completo
+      // Predecir sobre rawData2 completop
       let correctos = 0;
       for (let i = 0; i < matrizTest.length; i++) {
         const fila = matrizTest[i];
